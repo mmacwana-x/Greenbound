@@ -1,0 +1,23 @@
+{
+  "name": "greenbound",
+  "version": "0.1.0",
+  "description": "Lesson planning for iPad: notes, maps, UbD plans, lessons, pacing and slides.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/inter-tight": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^8.4.4"
+  },
+  "private": true,
+  "type": "module"
+}

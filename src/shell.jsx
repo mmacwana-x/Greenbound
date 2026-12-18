@@ -1,0 +1,365 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useStore, ui, update, updUnit, curUnit, undo, redo, saveStatus, settings as setSettings } from './store.js';
+import { makeTheme, themeVars } from './theme.js';
+import { Icon, Toast, toast, Field } from './ui.jsx';
+import { STAGES, kindOf, uid } from './sample.js';
+import { schedule, short, lessonText, mailto, icsFor, gcalLink, download, lessonItems, datesFor } from './util.js';
+import { contextFor, SUGGEST, askClaude } from './claude.js';
+import { NotesView } from './views/notes.jsx';
+import { MapView } from './views/map.jsx';
+import { PlanView } from './views/plan.jsx';
+import { LessonView } from './views/lesson.jsx';
+import { PacingView } from './views/pacing.jsx';
+import { SlidesView, Presenter } from './views/slides.jsx';
+import { Modals } from './modals.jsx';
+
+const VIEWS = [['notes', 'Notes', 'notebook'], ['map', 'Map', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
+const FONTS = { inter: "'Inter Tight', -apple-system, system-ui, sans-serif", atkinson: "'Atkinson Hyperlegible', -apple-system, sans-serif", serif: "ui-serif, 'New York', 'Iowan Old Style', Georgia, serif", mono: "'JetBrains Mono', ui-monospace, monospace" };
+export { FONTS };
+
+export function App() {
+  const s = useStore();
+  const [sysDark, setSysDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  const [pop, setPop] = useState(null);
+  const [modal, setModal] = useState(null); // { kind, ...opts }
+  const [present, setPresent] = useState(null);
+  useEffect(() => { const m = matchMedia('(prefers-color-scheme: dark)'); const f = () => setSysDark(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  useEffect(() => {
+    const k = (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setModal({ kind: 'search' }); }
+      const typing = e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName);
+      if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    };
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k);
+  }, []);
+
+  const st = s.settings;
+  const { t, P, dark } = useMemo(() => makeTheme(st, sysDark), [st.theme, st.palette, st.hc, sysDark]);
+  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.chrome); }, [t.chrome]);
+  const unit = curUnit(s);
+  const view = s.ui.view;
+  const insp = s.ui.insp;
+  const vars = { ...themeVars(t), '--ui-font': FONTS[st.uiFont] || FONTS.inter, '--doc-font': st.uiFont === 'atkinson' ? FONTS.atkinson : (FONTS[st.docFont] || FONTS.inter), '--zoom': [1, 1.12, 1.25, 1.4][st.scale || 0] };
+  const ctx = { s, unit, t, P, dark, setModal, setPop, setPresent };
+
+  return (
+    <div class={'app' + (st.lefty ? ' lefty' : '') + (st.motion ? ' reduce-motion' : '')} style={vars}>
+      <Header {...ctx} pop={pop} />
+      <div class="body">
+        {s.ui.rail && <Rail {...ctx} />}
+        <main class={'main' + (s.ui.rail ? '' : ' flat')} aria-label={VIEWS.find((v) => v[0] === view)?.[1]}>
+          {view === 'notes' && <NotesView {...ctx} />}
+          {view === 'map' && <MapView {...ctx} />}
+          {view === 'doc' && <PlanView {...ctx} />}
+          {view === 'lesson' && <LessonView {...ctx} />}
+          {view === 'cal' && <PacingView {...ctx} />}
+          {view === 'slides' && <SlidesView {...ctx} />}
+        </main>
+        {insp && <Inspector {...ctx} />}
+      </div>
+      {pop && <Popover {...ctx} pop={pop} />}
+      {modal && <Modals {...ctx} modal={modal} />}
+      {present && <Presenter {...ctx} present={present} />}
+      <Toast />
+    </div>
+  );
+}
+
+function Header({ s, unit, setModal, setPop, setPresent, pop }) {
+  const view = s.ui.view, st = s.settings, lefty = st.lefty;
+  const claudeOpen = s.ui.insp && s.ui.ins === 'claude';
+  const leftToggle = lefty ? () => ui({ insp: !s.ui.insp }) : () => ui({ rail: !s.ui.rail });
+  const rightToggle = lefty ? () => ui({ rail: !s.ui.rail }) : () => ui({ insp: !s.ui.insp });
+  const [, tick] = useState(0);
+  useEffect(() => { const h = setInterval(() => tick((x) => x + 1), 1500); return () => clearInterval(h); }, []);
+  const apps = [
+    ['sync', saveStatus.error ? 'Couldn’t save. Tap for details' : 'Saved on this iPad', saveStatus.error ? 'cloudOff' : 'cloudOk'],
+    ['mail', 'Mail', 'mail'], ['gcal', 'Calendar', 'calCheck'], ['classroom', 'Google Classroom', 'classroom']
+  ];
+  return (
+    <header class="header">
+      <div class="group" role="group" aria-label="Plan" style={{ flex: 1, flexDirection: lefty ? 'row-reverse' : 'row' }}>
+        <button class="ib" aria-label={lefty ? 'Details panel' : 'Unit outline'} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} onClick={leftToggle}><Icon d="sidebar" /></button>
+        <div class="capsule">
+          <div role="tablist" aria-label="Views" style={{ display: 'flex', gap: 2 }}>
+            {VIEWS.map(([id, name, d]) => (
+              <button key={id} class="cb" role="tab" aria-selected={String(view === id)} aria-label={name} onClick={() => { ui({ view: id }); setPop(null); }}>
+                <Icon d={d} size={18} />{view === id && <span>{name}</span>}
+              </button>
+            ))}
+          </div>
+          <span class="div" aria-hidden="true" />
+          <button class="cb" aria-label="Search notes and plans" onClick={() => setModal({ kind: 'search' })}><Icon d="search" size={18} /></button>
+          {st.claudeOn && <button class="cb" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={() => ui(claudeOpen ? { insp: false } : { insp: true, ins: 'claude' })}><Icon d="sparkle" size={18} /></button>}
+        </div>
+      </div>
+      <div class="group" role="group" aria-label="Connect and share" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
+        <div class="capsule">
+          {apps.map(([id, label, d]) => (
+            <button key={id} class={'cb ' + (id === 'classroom' ? 'dim' : 'live')} aria-label={label} aria-expanded={String(pop === id)}
+              onClick={() => id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id)}><Icon d={d} size={18} /></button>
+          ))}
+          <span class="div" aria-hidden="true" />
+          <button class="cb live" aria-label="Share and export" onClick={() => setModal({ kind: 'share' })}><Icon d="share" size={18} /></button>
+        </div>
+        <button class="present" aria-label="Present the question board" onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
+        <button class="ib" aria-label={lefty ? 'Unit outline' : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} onClick={rightToggle}><Icon d="inspector" /></button>
+      </div>
+    </header>
+  );
+}
+
+function Rail({ s, unit, setModal }) {
+  const sel = s.ui.sel;
+  const pick = (code, view) => ui(view ? { sel: code, view } : { sel: code, insp: true, ins: 'details' });
+  const name = s.settings.name || 'Me';
+  const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <aside class="rail" aria-label="Unit outline">
+      <button class="unit" onClick={() => setModal({ kind: 'units' })} aria-label={`Unit ${unit.num}, ${unit.title}. Switch units`}>
+        <span class="num">{unit.num}</span>
+        <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{unit.title}</span><span class="sub">{unit.course}</span></span>
+        <Icon d="chevDown" size={16} />
+      </button>
+      <nav>
+        {[1, 2, 3].map((n) => (
+          <button key={n} class="row" style={{ fontWeight: 600 }} onClick={() => ui({ view: 'doc' })}><span class="code">{n}</span>{STAGES[n]}</button>
+        ))}
+        {lessonItems(unit).map((it) => (
+          <button key={it.id} class="row sub" aria-current={sel === it.code ? 'page' : 'false'} onClick={() => pick(it.code, s.ui.view === 'lesson' || s.ui.view === 'slides' ? s.ui.view : null)}>
+            <span class="code">{it.code}</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</span>
+          </button>
+        ))}
+      </nav>
+      <div class="foot">
+        <span class="avatar" aria-hidden="true">{initials}</span>
+        <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{name}</span>
+        <button class="ib" aria-label="Standards library" onClick={() => setModal({ kind: 'standards' })}><Icon d="book" /></button>
+        <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
+      </div>
+    </aside>
+  );
+}
+
+function Inspector(props) {
+  const { s } = props;
+  const tab = s.ui.ins;
+  return (
+    <aside class="insp" aria-label="Details panel">
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div class="seg" role="tablist" aria-label="Panel" style={{ flex: 1 }}>
+          <button role="tab" aria-selected={String(tab === 'details')} onClick={() => ui({ ins: 'details' })}>Details</button>
+          <button role="tab" aria-selected={String(tab === 'sources')} onClick={() => ui({ ins: 'sources' })}>Sources</button>
+          {s.settings.claudeOn && <button role="tab" aria-selected={String(tab === 'claude')} onClick={() => ui({ ins: 'claude' })}><Icon d="sparkle" size={14} />Claude</button>}
+        </div>
+        <button class="ib" aria-label="Close details panel" onClick={() => ui({ insp: false })}><Icon d="x" size={16} /></button>
+      </div>
+      {tab === 'details' && <Details {...props} />}
+      {tab === 'sources' && <Sources {...props} />}
+      {tab === 'claude' && s.settings.claudeOn && <ClaudePanel {...props} />}
+    </aside>
+  );
+}
+
+function Details({ s, unit, t, setModal }) {
+  const it = unit.items.find((i) => i.code === s.ui.sel || i.id === s.ui.sel);
+  if (!it) return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Tap a card on the map or a lesson in the outline to see its details here.</p>;
+  const set = (k) => (v) => updUnit((u) => { u.items.find((i) => i.id === it.id)[k] = v; }, { undoable: true });
+  const kind = kindOf(it.code) + (s.settings.ubd ? ` (${it.code})` : '');
+  const dims = [['std', 'Standard', 'var(--text)'], ['sep', 'Practice', t.B], ['dci', 'Core idea', t.O], ['ccc', 'Crosscutting concept', t.G]];
+  const remove = () => {
+    updUnit((u) => { u.items = u.items.filter((i) => i.id !== it.id); u.links = u.links.filter(([a, b]) => a !== it.id && b !== it.id); delete u.lessons[it.code]; }, { undoable: true });
+    ui({ sel: null }); toast('Card deleted', { label: 'Undo', run: undo });
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <textarea class="field" rows={2} aria-label="Title" value={it.title} onBlur={(e) => e.currentTarget.value !== it.title && set('title')(e.currentTarget.value)} style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', resize: 'none', lineHeight: 1.2 }} />
+        <span class="muted" style={{ fontSize: 13 }}>{STAGES[it.stage]} · {kind}</span>
+      </div>
+      {it.stage === 3 && <button class="btn" onClick={() => ui({ view: 'lesson', sel: it.code })}>Open lesson<Icon d="arrowRight" size={16} /></button>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
+        <div style={{ display: 'flex', alignItems: 'center' }}><span class="label" style={{ flex: 1 }}>Standards</span><button class="ib sm" aria-label="Add from the standards library" style={{ background: 'var(--card)' }} onClick={() => setModal({ kind: 'standards', target: it.id })}><Icon d="plus" size={14} /></button></div>
+        {dims.map(([k, label, c]) => (
+          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
+            <span class="dot" style={{ background: c, margin: 0, flex: 'none' }} aria-hidden="true" />
+            <Field value={it[k]} onChange={set(k)} ph={'No ' + label.toLowerCase() + ' yet'} label={label} />
+          </label>
+        ))}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
+        <span class="label">Alignment</span>
+        <textarea class="field" rows={2} value={it.align} placeholder="What this card supports or proves" onBlur={(e) => set('align')(e.currentTarget.value)} style={{ fontSize: 14, lineHeight: 1.5, resize: 'none', color: 'var(--soft)' }} />
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
+        <span class="label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Icon d="pencil" size={14} />Margin note</span>
+        <textarea class="field" rows={2} value={it.note} placeholder="A note to yourself" onBlur={(e) => set('note')(e.currentTarget.value)} style={{ fontSize: 14, lineHeight: 1.5, resize: 'none', fontStyle: 'italic', color: 'var(--ink)' }} />
+      </div>
+      <button class="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={remove}>Delete card</button>
+    </div>
+  );
+}
+
+function Sources({ unit }) {
+  const [title, setTitle] = useState(''); const [url, setUrl] = useState('');
+  const list = unit.sources || [];
+  const add = () => {
+    if (!url.trim()) return;
+    const u = /^https?:\/\//.test(url) ? url.trim() : 'https://' + url.trim();
+    updUnit((x) => { (x.sources ||= []).push({ id: uid(), title: title.trim() || u.replace(/^https?:\/\//, ''), url: u }); }, { undoable: true });
+    setTitle(''); setUrl('');
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Papers, simulations and videos for this unit. Links open in Safari.</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <input class="input" placeholder="Title (optional)" aria-label="Source title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input class="input" placeholder="Link" aria-label="Source link" type="url" value={url} onInput={(e) => setUrl(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          <button class="ib" style={{ background: 'var(--text)', color: 'var(--bg)' }} aria-label="Add source" onClick={add}><Icon d="plus" size={16} /></button>
+        </div>
+      </div>
+      <div class="rows">
+        {list.length === 0 && <p class="muted" style={{ fontSize: 13, padding: '12px 0' }}>No sources yet.</p>}
+        {list.map((r) => (
+          <div class="rowline" key={r.id}>
+            <a class="grow" href={r.url} target="_blank" rel="noopener" style={{ color: 'var(--text)', textDecoration: 'none' }}><span style={{ fontWeight: 600, lineHeight: 1.35 }}>{r.title}</span><span class="note" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.url.replace(/^https?:\/\//, '')}</span></a>
+            <button class="ib sm" aria-label={'Remove ' + r.title} onClick={() => updUnit((x) => { x.sources = x.sources.filter((y) => y.id !== r.id); }, { undoable: true })}><Icon d="x" size={14} /></button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ClaudePanel({ s, unit, setModal }) {
+  const ctx = contextFor(s, unit);
+  const [ask, setAsk] = useState(null); // { q, status, a, err }
+  const [q, setQ] = useState('');
+  const ctrl = useRef(null);
+  useEffect(() => () => ctrl.current?.abort(), []);
+  useEffect(() => { setAsk(null); }, [ctx.label]);
+  const url = s.settings.claudeUrl;
+  const run = async (prompt) => {
+    ctrl.current?.abort(); ctrl.current = new AbortController();
+    setAsk({ q: prompt, status: 'working' });
+    try { const a = await askClaude(url, ctx, prompt, ctrl.current.signal); setAsk({ q: prompt, status: 'done', a }); }
+    catch (e) { if (e.name !== 'AbortError') setAsk({ q: prompt, status: 'error', err: e.message }); }
+  };
+  const working = { lesson: `Reading lesson ${ctx.code?.slice(1)} and its standards…`, note: 'Reading your note…', unit: 'Reading the unit plan…' }[ctx.kind];
+  const addLabel = { lesson: `Add to lesson ${ctx.code?.slice(1)}`, note: 'Add to note', unit: 'Save as a note' }[ctx.kind];
+  const add = () => {
+    const html = '<p><b>Claude draft:</b> ' + esc(ask.q) + '</p>' + ask.a.split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('');
+    if (ctx.kind === 'lesson') updUnit((u) => { u.lessons[ctx.code].notes = (u.lessons[ctx.code].notes || '') + html; }, { undoable: true });
+    else if (ctx.kind === 'note') update((x) => { const n = x.notes.find((n) => n.id === x.ui.noteId); n.html += html; }, { undoable: true });
+    else update((x) => { const id = uid(); x.notes.unshift({ id, title: ask.q, tag: unit.course, updated: new Date().toISOString().slice(0, 10), html }); }, { undoable: true });
+    toast({ lesson: 'Added to the lesson’s notes', note: 'Added to this note', unit: 'Saved to Notes' }[ctx.kind], { label: 'Undo', run: undo });
+    setAsk(null);
+  };
+  if (!url) return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
+      <span style={{ fontWeight: 600 }}>Connect Claude</span>
+      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Claude needs your Greenbound server, which keeps the API key off this iPad. Add its address once in Settings.</p>
+      <button class="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setModal({ kind: 'settings', tab: 'claude' })}>Open Claude settings</button>
+    </div>
+  );
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 12, borderRadius: 12, background: 'var(--card)' }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>Claude can see</span>
+        <span style={{ fontSize: 14, fontWeight: 500 }}>{ctx.label}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>Only when you ask. Never student names or grades.</span>
+      </div>
+      {!ask && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span class="label">Try asking</span>
+          {SUGGEST[ctx.kind].map((p) => <button key={p} onClick={() => run(p)} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 12px', border: '1px solid var(--rule)', borderRadius: 12, background: 'transparent', textAlign: 'left', fontSize: 14 }}><Icon d="sparkle" size={14} /><span style={{ flex: 1 }}>{p}</span></button>)}
+        </div>
+      )}
+      {ask && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
+          <span style={{ alignSelf: 'flex-end', maxWidth: '85%', padding: '10px 14px', borderRadius: '18px 18px 4px 18px', background: 'var(--text)', color: 'var(--bg)', fontSize: 14 }}>{ask.q}</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, border: '1px solid var(--rule)', background: 'var(--panel)' }} aria-live="polite">
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}><Icon d="sparkle" size={14} />{ask.status === 'done' ? 'Claude · Draft' : 'Claude'}</span>
+            {ask.status === 'working' && <span style={{ fontSize: 14, color: 'var(--soft)' }}>{working}</span>}
+            {ask.status === 'error' && <>
+              <span style={{ fontSize: 14, lineHeight: 1.5 }}>Claude couldn’t answer. {ask.err === 'Failed to fetch' ? 'Check your internet connection or the server address in Settings.' : ask.err}</span>
+              <div style={{ display: 'flex', gap: 6 }}><button class="btn sm" onClick={() => run(ask.q)}>Try again</button><button class="btn sm ghost" onClick={() => setAsk(null)}>Back</button></div>
+            </>}
+            {ask.status === 'done' && <>
+              <div style={{ fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{ask.a}</div>
+              <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.4 }}>Check before you use it. Claude can make mistakes.</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <button class="btn sm" onClick={add}>{addLabel}</button>
+                <button class="ib sm" style={{ border: '1px solid var(--rule)' }} aria-label="Try again" onClick={() => run(ask.q)}><Icon d="retry" size={14} /></button>
+                <button class="btn sm ghost" onClick={() => setAsk(null)}>Discard</button>
+              </div>
+            </>}
+          </div>
+        </div>
+      )}
+      <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { run(q.trim()); setQ(''); } }} style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 4px 4px 16px', borderRadius: 22, background: 'var(--card)' }}>
+        <input aria-label="Ask Claude" placeholder={ctx.kind === 'note' ? 'Ask about this note' : ctx.kind === 'lesson' ? 'Ask about this lesson' : 'Ask about this unit'} value={q} onInput={(e) => setQ(e.currentTarget.value)} style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', fontSize: 14 }} />
+        <button class="ib sm" type="submit" aria-label="Send" style={{ background: 'var(--text)', color: 'var(--bg)' }}><Icon d="send" size={16} /></button>
+      </form>
+    </div>
+  );
+}
+const esc = (x) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+function Popover({ s, unit, pop, setPop, setModal }) {
+  const lefty = s.settings.lefty;
+  const close = () => setPop(null);
+  useEffect(() => { const k = (e) => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  const code = /^L\d+$/.test(s.ui.sel) ? s.ui.sel : lessonItems(unit)[0]?.code;
+  const it = unit.items.find((i) => i.code === code);
+  const to = s.settings.mentorEmail;
+  let title, sub, icon, rows = [], btn, act, note;
+  if (pop === 'mail') {
+    title = 'Mail'; icon = 'mail'; sub = to ? 'To ' + to : 'Opens your Mail app';
+    rows = [
+      [code, `Email lesson ${code?.slice(1)} to your mentor`, 'The lesson plan as text', () => mailto(to, `${unit.course}: ${it?.title}`, lessonText(unit, code))],
+      ['Unit', 'Email the unit overview', 'Goals, evidence and lessons', () => mailto(to, `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))],
+      ['Note', 'Email the open note', s.notes.find((n) => n.id === s.ui.noteId)?.title || 'Your latest note', () => { const n = s.notes.find((x) => x.id === s.ui.noteId) || s.notes[0]; mailto(to, n.title, textOf(n.html)); }]
+    ];
+    btn = 'New email'; act = () => mailto(to, '', '');
+    if (!to) note = 'Add your mentor’s email in Settings › Connections to fill it in for you.';
+  } else if (pop === 'gcal') {
+    title = 'Calendar'; icon = 'calCheck'; sub = 'Next school days in this unit';
+    const days = schedule(unit).days.filter((d) => d.slot && !d.off).slice(0, 4);
+    rows = days.map((d) => [short(d.date).slice(0, 3), (d.slot.pt ? 'PT' : d.slot.code) + ' · ' + d.slot.title, short(d.date).slice(4) + ' · Add to Google Calendar', () => window.open(gcalLink(unit, d), '_blank')]);
+    btn = 'Add all to a calendar'; act = () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar');
+    note = 'The calendar file adds every lesson day to Apple, Google or Outlook Calendar.';
+  } else {
+    title = 'Google Classroom'; icon = 'classroom'; sub = 'Coming in a later build';
+    note = 'Posting slides and the question board to a class needs Google sign-in, which comes with Drive in the next build. For now, Share › This lesson makes a PDF you can upload.';
+    btn = 'Open Share'; act = () => { close(); setModal({ kind: 'share' }); };
+  }
+  return (
+    <>
+      <div style={{ position: 'absolute', inset: 0, zIndex: 29 }} onClick={close} aria-hidden="true" />
+      <div class="popover" role="dialog" aria-label={title} style={lefty ? { left: 16 } : { right: 72 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon d={icon} /></span>
+          <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontWeight: 600 }}>{title}</span><span class="muted" style={{ fontSize: 13 }}>{sub}</span></span>
+          <button class="ib sm" style={{ background: 'var(--card)' }} aria-label="Close" onClick={close}><Icon d="x" size={14} /></button>
+        </div>
+        {rows.length > 0 && <div class="plist">{rows.map(([tag, a, b, go], i) => (
+          <button key={i} onClick={() => { go(); }}>
+            <span class="mono muted" style={{ fontSize: 12, minWidth: 30 }}>{tag}</span>
+            <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 14, fontWeight: 500 }}>{a}</span><span class="muted" style={{ fontSize: 12 }}>{b}</span></span>
+            <Icon d="chevRight" size={14} />
+          </button>))}</div>}
+        {note && <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{note}</p>}
+        <button class="btn" onClick={act}>{btn}</button>
+      </div>
+    </>
+  );
+}
+
+const textOf = (h) => { const d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('p,li').forEach((b) => b.append('\n')); return d.textContent.trim(); };
+export function unitText(unit) {
+  const P = unit.plan, T = (h) => textOf(h || '');
+  return [`Unit ${unit.num}: ${unit.title} (${unit.course})`, '', 'Desired results', `Goal: ${T(P.goal)}`, `Transfer goal: ${T(P.transfer)}`, `Understanding: ${T(P.understanding)}`, `Driving question: ${T(P.question)}`, `Knowledge: ${T(P.knowledge)}`, `Skills: ${T(P.skills)}`, '', 'Evidence', `Grading criteria: ${T(P.criteria)}`, `Performance task: ${T(P.task)}`, `Other evidence: ${T(P.other)}`, '', 'Learning plan', ...lessonItems(unit).map((i) => `${i.code} · ${i.title} (${datesFor(unit, i.code).map(short).join(' + ') || 'not scheduled'})`)].join('\n');
+}
