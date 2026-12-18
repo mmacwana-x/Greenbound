@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { CalendarsSheet as Calendars } from './calendars.jsx';
 import { ui, update, updUnit, settings as setS, getVersions, restoreVersion, replaceAll, undo, saveStatus, trash } from './store.js';
 import { Dialog, Icon, Switch, Field, toast } from './ui.jsx';
 import { exportAll } from './export.js';
@@ -20,6 +21,7 @@ export function Modals(props) {
   if (modal.kind === 'standards') return <Standards {...p} />;
   if (modal.kind === 'history') return <History {...p} />;
   if (modal.kind === 'units') return <Units {...p} />;
+  if (modal.kind === 'calendars') return <Calendars {...p} />;
   return null;
 }
 
@@ -38,7 +40,7 @@ function Settings({ s, modal, close }) {
     <Dialog title="Settings" onClose={close} width={820} wide>
       <div class="settings-split" style={{ display: 'flex', height: 600, maxHeight: '100%' }}>
         <div class="settings-tabs" role="tablist" aria-label="Settings" aria-orientation="vertical" style={{ width: 210, flex: 'none', background: 'var(--chrome)', padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 600, padding: '0 8px 12px' }}>Settings</h2>
+          <h2 class="h2" style={{ padding: '0 8px 12px' }}>Settings</h2>
           {TABS.map(([id, name, d]) => (
             <button key={id} role="tab" aria-selected={String(tab === id)} onClick={() => setTab(id)} style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 'none', borderRadius: 10, background: tab === id ? 'var(--hover)' : 'transparent', color: tab === id ? 'var(--text)' : 'var(--soft)', fontWeight: tab === id ? 600 : 500, textAlign: 'left', fontSize: 14 }}><Icon d={d} size={18} />{name}</button>
           ))}
@@ -50,7 +52,6 @@ function Settings({ s, modal, close }) {
               <div class="seg" role="radiogroup" aria-label="Appearance">
                 {[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(st.theme === k)} onClick={() => setS({ theme: k })}>{n}</button>)}
               </div>
-              <p class="muted" style={{ fontSize: 13 }}>Automatic follows Light and Dark in your device’s display settings.</p>
               <Row name="Class period" note="Used for the agenda total in every lesson.">
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="number" min="20" max="120" value={st.period} aria-label="Minutes per class period" onChange={(e) => setS({ period: +e.currentTarget.value || 50 })} style={{ width: 64, border: '1px solid var(--rule)', borderRadius: 10, background: 'transparent', padding: '8px' }} />min</label>
               </Row>
@@ -67,7 +68,7 @@ function Settings({ s, modal, close }) {
               <div class="meta" style={{ gap: 14 }}>
                 {[['Driving question', 'var(--acc)'], ['Practices', 'var(--B)'], ['Core ideas', 'var(--O)'], ['Crosscutting concepts', 'var(--G)'], ['Performance task', 'var(--acc2)']].map(([n, c]) => <span key={n} style={{ color: 'var(--text)' }}><span class="dot" style={{ background: c }} />{n}</span>)}
               </div>
-              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The palette also colors the sidebar. Colors adjust to stay readable in light and dark, and every color has a text label too.</p>
+              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The palette also colors the sidebar.</p>
             </>}
             {tab === 'fonts' && <>
               <Row name="App font" note="Menus, buttons and labels.">
@@ -90,16 +91,15 @@ function Settings({ s, modal, close }) {
               <Row name="Left-handed layout" note="Moves the unit outline to the right and the details panel and zoom to the left, away from your writing hand."><Switch on={st.lefty} onChange={(v) => setS({ lefty: v })} label="Left-handed layout" /></Row>
               <Row name="Reduce motion" note="Stops transitions and straightens tilted sticky notes."><Switch on={st.motion} onChange={(v) => setS({ motion: v })} label="Reduce motion" /></Row>
               <Row name="Readable font everywhere" note="Uses Atkinson Hyperlegible for the whole app."><Switch on={st.uiFont === 'atkinson'} onChange={(v) => setS({ uiFont: v ? 'atkinson' : 'inter' })} label="Readable font everywhere" /></Row>
-              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45, padding: '14px 0', borderBottom: 'none' }}>Always on: VoiceOver reads every button, Scribble and a keyboard work in every text field, and buttons are big enough to tap easily.</p>
             </div>}
             {tab === 'frameworks' && <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px', borderRadius: 12, background: 'var(--card)' }}>
-                <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontWeight: 600 }}>Backward design (UbD) labels</span><span class="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>Show stage codes like Q1 and PT on map cards. The UbD plan stays either way.</span></span>
+                <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontWeight: 600 }}>Backward design (UbD) labels</span><span class="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>Show codes like Q1 and PT on cards.</span></span>
                 <Switch on={st.ubd} onChange={(v) => setS({ ubd: v })} label="Backward design labels" />
               </div>
-              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Turn on the standards your courses use. NGSS and PA STEELS have a built-in library; for the others, type codes in a card’s details for now.</p>
+              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Turn on the standards your courses use.</p>
               <div class="rows">
-                {[['ngss', 'NGSS (Next Generation Science Standards)', 'Practices · Core ideas · Crosscutting concepts'], ['steels', 'PA STEELS (Pennsylvania science)', 'The same three parts, with Pennsylvania codes'], ['math', 'Common Core Math', 'Mathematical practices · Content standards'], ['ela', 'Common Core ELA and Literacy', 'Reading · Writing · Speaking and listening'], ['c3', 'C3 Social Studies', 'Inquiry · Discipline concepts · Evidence'], ['iste', 'ISTE Students (technology)', 'Seven standards for how students use technology']].map(([k, n, note]) => (
+                {[['ngss', 'NGSS (Next Generation Science Standards)', 'Practices, Core ideas, Crosscutting concepts'], ['steels', 'PA STEELS (Pennsylvania science)', 'The same three parts, with Pennsylvania codes'], ['math', 'Common Core Math', 'Mathematical practices, Content standards'], ['ela', 'Common Core ELA and Literacy', 'Reading, Writing, Speaking and listening'], ['c3', 'C3 Social Studies', 'Inquiry, Discipline concepts, Evidence'], ['iste', 'ISTE Students (technology)', 'Seven standards for how students use technology']].map(([k, n, note]) => (
                   <Row key={k} name={n} note={note}><Switch on={!!st.fw[k]} onChange={(v) => setS({ fw: { ...st.fw, [k]: v } })} label={n} /></Row>
                 ))}
               </div>
@@ -194,7 +194,7 @@ function Search({ s, close }) {
     const ocr = (html) => ((html || '').match(/f-[a-z0-9]{6,10}/g) || []).map((id) => s.ocr?.[id] || '').join(' ');
     for (const n of s.notes) {
       const book = s.notebooks.find((b) => b.id === n.notebook)?.name || 'Notes';
-      if (tag) { if (!n.locked && tagsOf(n.html).some((t) => t.startsWith(tag))) out.push(['tag', n.title || 'Untitled', 'Note · ' + book, () => ui({ view: 'notes', noteId: n.id, notesFilter: 'all' })]); continue; }
+      if (tag) { if (!n.locked && tagsOf(n.html).some((t) => t.startsWith(tag))) out.push(['tag', n.title || 'Untitled', 'Note, ' + book, () => ui({ view: 'notes', noteId: n.id, notesFilter: 'all' })]); continue; }
       const body = n.locked ? '' : plain(n.html);
       const inPhoto = !n.locked && hit(ocr(n.html));
       if (hit(n.title) || hit(body) || inPhoto) {
@@ -205,9 +205,9 @@ function Search({ s, close }) {
     }
     if (!tag) for (const b of s.notebooks) if (hit(b.name)) out.push(['folder', b.name, 'Notebook', () => ui({ view: 'notes', notesFilter: 'nb:' + b.id })]);
     if (!tag) for (const u of s.units) {
-      for (const it of u.items) if (hit(it.title) || hit(it.std) || hit(it.note)) out.push([it.stage === 3 ? 'clock' : 'map', it.title, `${u.title} · ${kindOf(it.code)}`, () => ui({ unitId: u.id, sel: it.code, ...(it.stage === 3 ? { view: 'lesson' } : { view: 'map', insp: true, ins: 'details' }) })]);
-      for (const [code, L] of Object.entries(u.lessons)) if (L.agenda.some((a) => hit(a.what) || hit(a.name)) || hit(plain(L.notes))) out.push(['clock', (u.items.find((i) => i.code === code) || {}).title || code, `${u.title} · inside the lesson`, () => ui({ unitId: u.id, sel: code, view: 'lesson' })]);
-      if (Object.values(u.plan).some((v) => hit(plain(v)))) out.push(['doc', u.title + ' plan', `Unit ${u.num} · ${u.course}`, () => ui({ unitId: u.id, view: 'doc' })]);
+      for (const it of u.items) if (hit(it.title) || hit(it.std) || hit(it.note)) out.push([it.stage === 3 ? 'clock' : 'map', it.title, `${u.title}, ${kindOf(it.code)}`, () => ui({ unitId: u.id, sel: it.code, ...(it.stage === 3 ? { view: 'lesson' } : { view: 'map', insp: true, ins: 'details' }) })]);
+      for (const [code, L] of Object.entries(u.lessons)) if (L.agenda.some((a) => hit(a.what) || hit(a.name)) || hit(plain(L.notes))) out.push(['clock', (u.items.find((i) => i.code === code) || {}).title || code, `${u.title}, inside the lesson`, () => ui({ unitId: u.id, sel: code, view: 'lesson' })]);
+      if (Object.values(u.plan).some((v) => hit(plain(v)))) out.push(['doc', u.title + ' plan', `Unit ${u.num}, ${u.course}`, () => ui({ unitId: u.id, view: 'doc' })]);
       if (u.stickies.some((x) => hit(x.text))) out.push(['sticky', 'Sticky note on ' + u.title, 'Board', () => ui({ unitId: u.id, view: 'map' })]);
     }
     return out.slice(0, 40);
@@ -228,7 +228,7 @@ function Search({ s, close }) {
             </button>
           ))}
           {q && !results.length && <p class="muted" style={{ padding: 20, fontSize: 14 }}>Nothing matches “{q}”. Locked notes are searched by title only.</p>}
-          {!q && <p class="muted" style={{ padding: '4px 20px 16px', fontSize: 13 }}>Searches titles, text, words inside photos and scans, sticky notes and lessons. Start with # to find a tag.</p>}
+          {!q && <p class="muted" style={{ padding: '4px 20px 16px', fontSize: 13 }}>Start with # to find a tag.</p>}
         </div>
       </div>
     </div>
@@ -278,7 +278,7 @@ function Share({ s, unit, close }) {
           <button class="btn ghost sm" onClick={() => fileRef.current.click()}>Choose file</button>
         </div>
       </div>
-      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Single notes share from their ••• menu. View-only links, live co-editing, and Word and PowerPoint export need sync, which comes with Drive.</p>
+      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Share one note from its More menu.</p>
     </Dialog>
   );
 }
@@ -302,7 +302,7 @@ function Standards({ s, unit, modal, close }) {
   const list = tab === 'sep' || tab === 'ccc' ? LIB[tab].map((x) => [x, '']) : LIB[tab];
   const shown = list.filter(([a, b]) => !q || (a + ' ' + b).toLowerCase().includes(q.toLowerCase()));
   const field = { steels: 'std', ngss: 'std', sep: 'sep', ccc: 'ccc' }[tab];
-  const valueOf = (a, b) => tab === 'steels' ? `STEELS ${a} · ${b.split(':')[0]}` : tab === 'ngss' ? `${a} · ${b}` : a;
+  const valueOf = (a, b) => tab === 'steels' ? `STEELS ${a}, ${b.split(':')[0]}` : tab === 'ngss' ? `${a}, ${b}` : a;
   return (
     <Dialog title="Standards" onClose={close} width={640}>
       <p class="muted" style={{ fontSize: 13 }}>{target ? <>Adding to <b style={{ color: 'var(--text)' }}>{target.title}</b></> : 'Browse, or select a card on the board to add to it.'}</p>
@@ -344,10 +344,10 @@ function History({ close }) {
       </div>
       <span class="label">Earlier versions</span>
       <div class="rows">
-        {!v.length && <p class="muted" style={{ fontSize: 13, padding: '12px 0' }}>Versions appear here as you work, about every 10 minutes.</p>}
+        {!v.length && <p class="muted" style={{ fontSize: 13, padding: '12px 0' }}>Versions save about every 10 minutes.</p>}
         {v.map((x, i) => (
           <div class="rowline" key={x.at}>
-            <span class="grow"><span style={{ fontWeight: 500 }}>{when(x.at)}</span><span class="note">{x.data.units.length} unit{x.data.units.length > 1 ? 's' : ''} · {x.data.notes.length} notes</span></span>
+            <span class="grow"><span style={{ fontWeight: 500 }}>{when(x.at)}</span><span class="note">{x.data.units.length} unit{x.data.units.length > 1 ? 's' : ''}, {x.data.notes.length} notes</span></span>
             <button class="btn ghost sm" onClick={() => { restoreVersion(i); close(); toast('Version restored', { label: 'Undo', run: undo }); }}>Restore</button>
           </div>
         ))}
@@ -364,6 +364,8 @@ function Units({ s, unit, close }) {
     const c = course.trim() || 'My course';
     const num = Math.max(0, ...s.units.filter((u) => u.course === c).map((u) => u.num)) + 1;
     const nu = blankUnit(kind, num, c, title.trim() || undefined);
+    // Days off from imported school calendars apply to new units too.
+    nu.noSchool = [...new Set((s.calendars || []).flatMap((c) => c.offDays || []))];
     update((x) => { x.units.push(nu); x.ui.unitId = nu.id; x.ui.view = 'map'; x.ui.sel = null; }, { undoable: true });
     close(); toast('Unit ready. Start on the board or in the plan.', { label: 'Undo', run: undo });
   };
@@ -375,7 +377,7 @@ function Units({ s, unit, close }) {
         {s.units.map((u) => (
           <div class="rowline" key={u.id}>
             <button class="grow" style={{ border: 'none', background: 'transparent', textAlign: 'left', padding: '8px 0' }} onClick={() => { ui({ unitId: u.id, ...(['home', 'notes'].includes(s.ui.view) ? { view: 'map' } : {}) }); close(); }}>
-              <span style={{ fontWeight: 600 }}>{u.num} · {u.title}</span><span class="note">{u.course}{u.id === unit?.id ? ' · open now' : ''}</span>
+              <span style={{ fontWeight: 600 }}>{u.num}, {u.title}</span><span class="note">{u.course}{u.id === unit?.id ? ', open now' : ''}</span>
             </button>
             <button class="ib sm" aria-label={'Duplicate ' + u.title} onClick={() => dup(u)}><Icon d="duplicate" size={16} /></button>
             <button class="ib sm" aria-label={'Delete ' + u.title} onClick={() => del(u)}><Icon d="trash" size={16} /></button>

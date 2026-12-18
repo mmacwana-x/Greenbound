@@ -14,7 +14,7 @@ export function freshState() {
     v: 2,
     settings: { ...SETTINGS },
     ui: { view: 'home', unitId: null, sel: null, rail: true, insp: false, ins: 'details', noteId: null, notesFilter: 'all', tool: 'select' },
-    units: [], notes: [], notebooks: [{ id: 'nb-notes', name: 'Notes' }], trash: [], templates: []
+    units: [], notes: [], notebooks: [{ id: 'nb-notes', name: 'Notes' }], trash: [], templates: [], calendars: []
   };
 }
 
@@ -66,8 +66,9 @@ export const tagsOf = (html) => [...new Set([...plain(html).matchAll(/(?:^|\s)#(
 
 // v1 (the first beta) → v2. The old sample content goes to Recently deleted so nothing is lost.
 export function migrate(raw) {
-  if (raw.v === 2) return raw;
+  if (raw.v === 2) return { calendars: [], ...raw };
   const s = { ...freshState(), ...raw, v: 2 };
+  if (!Array.isArray(s.calendars)) s.calendars = [];
   s.settings = { ...SETTINGS, ...raw.settings };
   s.ui = { ...freshState().ui };
   s.notebooks = raw.notebooks || [{ id: 'nb-notes', name: 'Notes' }];

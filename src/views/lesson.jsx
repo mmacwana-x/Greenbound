@@ -6,7 +6,7 @@ import { uid } from '../model.js';
 export function LessonView({ s, unit }) {
   const items = lessonItems(unit);
   const it = items.find((i) => i.code === s.ui.sel) || items[0];
-  if (!it) return <div class="page"><h1 class="h1">No lessons yet</h1><p class="muted">Add a lesson card in the Learning plan band on the map.</p><button class="btn" style={{ alignSelf: 'flex-start' }} onClick={() => ui({ view: 'map', tool: 'node' })}>Go to the map</button></div>;
+  if (!it) return <div class="page"><h1 class="h1">No lessons yet</h1><p class="muted">Add a lesson card to the Learning plan on the board.</p><button class="btn" style={{ alignSelf: 'flex-start' }} onClick={() => ui({ view: 'map', tool: 'node' })}>Go to the map</button></div>;
   const L = unit.lessons[it.code];
   const idx = items.indexOf(it);
   const period = s.settings.period || 50;
@@ -50,7 +50,7 @@ export function LessonView({ s, unit }) {
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'baseline' }}>
             <h2 class="h2" style={{ flex: 1 }}>Agenda</h2>
-            <span style={{ fontSize: 13, color: total > period ? 'var(--O)' : 'var(--muted)', fontWeight: total > period ? 600 : 400 }}>{total} of {period} min{total > period ? ' · over by ' + (total - period) : ''}</span>
+            <span style={{ fontSize: 13, color: total > period ? 'var(--O)' : 'var(--muted)', fontWeight: total > period ? 600 : 400 }}>{total} of {period} min{total > period ? ', over by ' + (total - period) : ''}</span>
           </div>
           <div style={{ display: 'flex', gap: 4 }} aria-hidden="true">
             {L.agenda.map((r, i) => <span key={r.id} style={{ flex: Math.max(1, +r.min || 1), height: 6, borderRadius: 3, background: i === L.main ? 'var(--acc)' : 'var(--off)' }} />)}
@@ -84,7 +84,7 @@ export function LessonView({ s, unit }) {
               </div>
             ))}
           </div>
-          <p class="muted" style={{ fontSize: 13 }}>Group supports go here. Keep individual student plans in your school’s system, not in Greenbound.</p>
+          <p class="muted" style={{ fontSize: 13 }}>Keep individual student plans in your school’s system.</p>
         </section>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

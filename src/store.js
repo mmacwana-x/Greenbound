@@ -30,7 +30,7 @@ export async function dbDel(store, key) {
 }
 
 // Everything that undo, versions and backups cover. UI and settings are not undoable.
-export const DATA = ['units', 'notes', 'notebooks', 'trash', 'templates'];
+export const DATA = ['units', 'notes', 'notebooks', 'trash', 'templates', 'calendars'];
 const pick = (s) => Object.fromEntries(DATA.map((k) => [k, s[k]]));
 
 let state = null;
@@ -67,6 +67,8 @@ export async function init() {
   // Empty the trash of anything older than 30 days.
   const cutoff = Date.now() - 30 * 86400000;
   state.trash = state.trash.filter((x) => x.deletedAt > cutoff);
+  // Every launch opens on Home, after the start-up screen.
+  state.ui = { ...state.ui, view: 'home' };
   if (versions[0]) lastVersionAt = versions[0].at;
   emit();
   if (!raw || raw.v !== state.v) scheduleSave();

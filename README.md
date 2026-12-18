@@ -23,6 +23,10 @@ A lesson-planning app for iPad: notes, a unit mind map, a backward-design (UbD) 
 - **Version history**: every 10 minutes, under the cloud icon.
 - **Export**: everything as Markdown + HTML + attachments in one zip, single notes as Markdown, PDFs via print, and full `.greenbound` backups.
 - **Motion**: views slide in the direction you move through the tabs. Dialogs, menus and popovers spring in. With Reduce Motion (in Greenbound or iPadOS), everything dissolves instead.
+- **Calendar import**:
+  - Import an .ics file from Google Calendar, Outlook, Apple Calendar or a district site (Home › Up next, Pacing › Import, or the Calendar button).
+  - Events appear in Up next and on Pacing days; repeating events are included.
+  - School closings are ticked automatically and become no-school days in every unit, including new ones.
 - **Every screen size**:
   - iPad landscape and desktop: sidebars sit beside the page.
   - iPad portrait: sidebars slide over the page, and connected apps share one button.

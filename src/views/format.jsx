@@ -109,7 +109,7 @@ function NoteLinkPicker({ s, onPick, onClose }) {
       <input class="input" autoFocus placeholder="Search note titles" aria-label="Search note titles" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       <div class="rows">
         {list.map((n) => <button key={n.id} class="rowline" style={{ border: 'none', borderBottom: '1px solid var(--rule)', background: 'transparent', textAlign: 'left' }} onClick={() => onPick(n)}><Icon d="notebook" size={18} /><span class="grow">{n.title || 'Untitled'}</span></button>)}
-        {!list.length && <p class="muted" style={{ fontSize: 13, padding: '12px 0' }}>No other notes yet. Tip: type [[ and a title in any note to link it, even to a note that doesn’t exist yet.</p>}
+        {!list.length && <p class="muted" style={{ fontSize: 13, padding: '12px 0' }}>No other notes yet. Type [[ in a note to link one.</p>}
       </div>
     </Dialog>
   );

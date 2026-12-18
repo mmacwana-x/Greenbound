@@ -106,7 +106,7 @@ function NoUnit({ setModal }) {
     <div class="empty" style={{ position: 'absolute', inset: 0 }}>
       <Icon d="map" size={32} />
       <span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text)' }}>No units yet</span>
-      <span>A unit gives you a whiteboard, a backward-design plan, lessons, pacing and slides that stay in sync.</span>
+      <span>A unit holds a board, plan, lessons, pacing and slides.</span>
       <button class="btn" onClick={() => setModal({ kind: 'units' })}>Start a unit</button>
     </div>
   );
@@ -270,7 +270,7 @@ function Inspector(props) {
         <button class="ib" aria-label="Close details panel" onClick={() => ui({ insp: false })}><Icon d="x" size={16} /></button>
       </div>
       {tab === 'details' && (props.unit ? <Details {...props} /> : <p class="muted" style={{ fontSize: 14 }}>Details are for unit cards and lessons.</p>)}
-      {tab === 'sources' && (props.unit ? <Sources {...props} /> : <p class="muted" style={{ fontSize: 14 }}>Sources belong to a unit. Start one to collect them.</p>)}
+      {tab === 'sources' && (props.unit ? <Sources {...props} /> : <p class="muted" style={{ fontSize: 14 }}>Start a unit to collect sources.</p>)}
       {tab === 'claude' && s.settings.claudeOn && <ClaudePanel {...props} />}
     </aside>
   );
@@ -278,7 +278,7 @@ function Inspector(props) {
 
 function Details({ s, unit, t, setModal }) {
   const it = unit.items.find((i) => i.code === s.ui.sel || i.id === s.ui.sel);
-  if (!it) return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Tap a card on the map or a lesson in the outline to see its details here.</p>;
+  if (!it) return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Select a card or lesson to see its details.</p>;
   const set = (k) => (v) => updUnit((u) => { u.items.find((i) => i.id === it.id)[k] = v; }, { undoable: true });
   const kind = kindOf(it.code) + (s.settings.ubd ? ` (${it.code})` : '');
   const dims = [['std', 'Standard', 'var(--text)'], ['sep', 'Practice', t.B], ['dci', 'Core idea', t.O], ['ccc', 'Crosscutting concept', t.G]];
@@ -290,7 +290,7 @@ function Details({ s, unit, t, setModal }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <textarea class="field" rows={2} aria-label="Title" value={it.title} onBlur={(e) => e.currentTarget.value !== it.title && set('title')(e.currentTarget.value)} style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', resize: 'none', lineHeight: 1.2 }} />
-        <span class="muted" style={{ fontSize: 13 }}>{STAGES[it.stage]} · {kind}</span>
+        <span class="muted" style={{ fontSize: 13 }}>{STAGES[it.stage]}, {kind}</span>
       </div>
       {it.stage === 3 && <button class="btn" onClick={() => ui({ view: 'lesson', sel: it.code })}>Open lesson<Icon d="arrowRight" size={16} /></button>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
@@ -326,7 +326,7 @@ function Sources({ unit }) {
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Papers, simulations and videos for this unit. Links open in Safari.</p>
+      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Papers, simulations and videos for this unit.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <input class="input" placeholder="Title (optional)" aria-label="Source title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
         <div style={{ display: 'flex', gap: 8 }}>
@@ -378,7 +378,7 @@ function ClaudePanel({ s, unit, setModal }) {
       <button class="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setModal({ kind: 'settings', tab: 'claude' })}>Open Claude settings</button>
     </div>
   );
-  if (ctx.kind === 'none') return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5, paddingTop: 8 }}>Open a note, a lesson or a unit plan, and Claude can help with it.</p>;
+  if (ctx.kind === 'none') return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5, paddingTop: 8 }}>Open a note, lesson or plan to ask about it.</p>;
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 12, borderRadius: 12, background: 'var(--card)' }}>
@@ -394,9 +394,9 @@ function ClaudePanel({ s, unit, setModal }) {
       )}
       {ask && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
-          <span style={{ alignSelf: 'flex-end', maxWidth: '85%', padding: '10px 14px', borderRadius: '18px 18px 4px 18px', background: 'var(--text)', color: 'var(--bg)', fontSize: 14 }}>{ask.q}</span>
+          <span style={{ alignSelf: 'flex-end', maxWidth: '85%', padding: '10px 14px', borderRadius: '16px 16px 4px 16px', background: 'var(--text)', color: 'var(--bg)', fontSize: 14 }}>{ask.q}</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, border: '1px solid var(--rule)', background: 'var(--panel)' }} aria-live="polite">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}><Icon d="sparkle" size={14} />{ask.status === 'done' ? 'Claude · Draft' : 'Claude'}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}><Icon d="sparkle" size={14} />{ask.status === 'done' ? 'Claude draft' : 'Claude'}</span>
             {ask.status === 'working' && <span style={{ fontSize: 14, color: 'var(--soft)' }}>{working}</span>}
             {ask.status === 'error' && <>
               <span style={{ fontSize: 14, lineHeight: 1.5 }}>Claude couldn’t answer. {ask.err === 'Failed to fetch' ? 'Check your internet connection or the server address in Settings.' : ask.err}</span>
@@ -443,9 +443,10 @@ function Popover({ s, unit, pop, setPop, setModal }) {
   } else if (pop === 'gcal') {
     title = 'Calendar'; icon = 'calCheck'; sub = unit ? 'Next school days in this unit' : 'No units yet';
     const days = !unit ? [] : schedule(unit).days.filter((d) => d.slot && !d.off).slice(0, 4);
-    rows = days.map((d) => [short(d.date).slice(0, 3), (d.slot.pt ? 'PT' : d.slot.code) + ' · ' + d.slot.title, short(d.date).slice(4) + ' · Add to Google Calendar', () => window.open(gcalLink(unit, d), '_blank')]);
-    btn = unit ? 'Add all to a calendar' : 'Start a unit'; act = unit ? () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar') : () => { close(); setModal({ kind: 'units' }); };
-    note = unit ? 'The calendar file adds every lesson day to Apple, Google or Outlook Calendar.' : 'Lesson days from Pacing appear here, ready to add to your calendar.';
+    rows = days.map((d) => [short(d.date).slice(0, 3), d.slot.title, short(d.date).slice(4) + ', add to Google Calendar', () => window.open(gcalLink(unit, d), '_blank')]);
+    rows.push(['', 'Import a calendar', s.calendars.length ? `${s.calendars.length} imported` : 'An .ics file from Google, Outlook or Apple', () => { close(); setModal({ kind: 'calendars' }); }]);
+    btn = unit ? 'Export all lesson days' : 'Start a unit'; act = unit ? () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar') : () => { close(); setModal({ kind: 'units' }); };
+    note = null;
   } else {
     title = 'Google Classroom'; icon = 'classroom'; sub = 'Coming in a later build';
     note = 'Posting slides and the question board to a class needs Google sign-in, which comes with Drive in the next build. For now, Share › This lesson makes a PDF you can upload.';
@@ -476,5 +477,5 @@ function Popover({ s, unit, pop, setPop, setModal }) {
 const textOf = (h) => { const d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('p,li').forEach((b) => b.append('\n')); return d.textContent.trim(); };
 export function unitText(unit) {
   const P = unit.plan, T = (h) => textOf(h || '');
-  return [`Unit ${unit.num}: ${unit.title} (${unit.course})`, '', 'Desired results', `Goal: ${T(P.goal)}`, `Transfer goal: ${T(P.transfer)}`, `Understanding: ${T(P.understanding)}`, `Driving question: ${T(P.question)}`, `Knowledge: ${T(P.knowledge)}`, `Skills: ${T(P.skills)}`, '', 'Evidence', `Grading criteria: ${T(P.criteria)}`, `Performance task: ${T(P.task)}`, `Other evidence: ${T(P.other)}`, '', 'Learning plan', ...lessonItems(unit).map((i) => `${i.code} · ${i.title} (${datesFor(unit, i.code).map(short).join(' + ') || 'not scheduled'})`)].join('\n');
+  return [`Unit ${unit.num}: ${unit.title} (${unit.course})`, '', 'Desired results', `Goal: ${T(P.goal)}`, `Transfer goal: ${T(P.transfer)}`, `Understanding: ${T(P.understanding)}`, `Driving question: ${T(P.question)}`, `Knowledge: ${T(P.knowledge)}`, `Skills: ${T(P.skills)}`, '', 'Evidence', `Grading criteria: ${T(P.criteria)}`, `Performance task: ${T(P.task)}`, `Other evidence: ${T(P.other)}`, '', 'Learning plan', ...lessonItems(unit).map((i) => `${i.code}, ${i.title} (${datesFor(unit, i.code).map(short).join(' + ') || 'not scheduled'})`)].join('\n');
 }

@@ -4,6 +4,7 @@ import { ui, update, getState } from '../store.js';
 import { Icon, toast, esc } from '../ui.jsx';
 import { plain, uid } from '../model.js';
 import { schedule, short } from '../util.js';
+import { eventIndex, isoOf } from '../ical.js';
 import { makeNote } from './notes.jsx';
 import { pickFile, attach, RecordSheet, DictateSheet, SketchSheet } from '../capture.jsx';
 import { askClaude } from '../claude.js';
@@ -26,12 +27,20 @@ function toggleTask(noteId, idx) {
     li.classList.toggle('done'); n.html = doc.body.innerHTML; n.updated = new Date().toISOString();
   }, { undoable: true });
 }
+// Lesson days and imported calendar events, soonest first.
 function upNext(s) {
-  const todayIso = new Date(); todayIso.setHours(0, 0, 0, 0);
+  const start = new Date(); start.setHours(0, 0, 0, 0);
   const out = [];
-  for (const u of s.units) for (const d of schedule(u).days) if (d.slot && !d.off && d.date >= todayIso) out.push({ u, d });
-  return out.sort((a, b) => a.d.date - b.d.date).slice(0, 5);
+  for (const u of s.units) for (const d of schedule(u).days) if (d.slot && !d.off && d.date >= start) out.push({ key: u.id + d.iso, date: d.date, sortKey: d.iso + ' 00', u, d });
+  const idx = eventIndex(s.calendars), seen = new Set();
+  for (let k = 0; k < 14; k++) {
+    const day = new Date(start); day.setDate(start.getDate() + k); const iso = isoOf(day);
+    // A multi-day event shows once, on its first day in view.
+    (idx.get(iso) || []).forEach((e) => { const k = e.cal + e.title + e.date; if (seen.has(k)) return; seen.add(k); out.push({ key: k, date: day, sortKey: iso + ' ' + (e.time || '01'), e }); });
+  }
+  return out.sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(0, 6);
 }
+const clock = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 function relevantNotes(s, q) {
   const words = q.toLowerCase().match(/[a-z0-9]{3,}/g) || [];
   return s.notes.filter((n) => !n.locked).map((n) => { const t = ((n.title || '') + ' ' + plain(n.html)).toLowerCase(); return { n, score: words.reduce((a, w) => a + (t.split(w).length - 1), 0) }; })
@@ -79,7 +88,7 @@ export function HomeView({ s, setModal }) {
       <div class="home">
         <header class="home-head">
           <span class="muted" style={{ fontSize: 15, fontWeight: 500 }}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
-          <h1 class="h1" style={{ fontSize: 44 }}>{greet()}{name ? `, ${name}` : ''}</h1>
+          <h1 class="h1 display">{greet()}{name ? `, ${name}` : ''}</h1>
         </header>
 
         <section class="capture" aria-label="Quick capture">
@@ -100,23 +109,28 @@ export function HomeView({ s, setModal }) {
           <section class="welcome" aria-label="Getting started">
             <h2 class="h2">Welcome to Greenbound</h2>
             <div class="steps">
-              <button onClick={() => makeNote()}><Icon d="compose" size={22} /><b>Write a note</b><span>Type # for a heading, - for a list, [] for a checklist, [[ to link notes.</span></button>
-              <button onClick={() => setModal({ kind: 'units' })}><Icon d="map" size={22} /><b>Start a unit</b><span>A whiteboard, a backward-design plan, lessons, pacing and slides that stay in sync.</span></button>
-              <button onClick={() => setModal({ kind: 'settings' })}><Icon d="palette" size={22} /><b>Make it yours</b><span>Pick a palette, fonts, your standards, and turn on Claude if you want it.</span></button>
+              <button onClick={() => makeNote()}><Icon d="compose" size={22} /><b>Write a note</b><span>Headings, checklists and links as you type.</span></button>
+              <button onClick={() => setModal({ kind: 'units' })}><Icon d="map" size={22} /><b>Start a unit</b><span>Board, plan, lessons, pacing and slides.</span></button>
+              <button onClick={() => setModal({ kind: 'settings' })}><Icon d="palette" size={22} /><b>Make it yours</b><span>Palette, fonts, standards and Claude.</span></button>
             </div>
           </section>
         )}
 
         <div class="home-grid">
           <section class="panel" aria-labelledby="h-next">
-            <h2 id="h-next" class="h2">Up next</h2>
-            {next.length ? next.map(({ u, d }) => (
-              <button key={u.id + d.iso} class="next-row" onClick={() => ui({ unitId: u.id, view: d.slot.pt ? 'cal' : 'lesson', sel: d.slot.code })}>
+            <div style={{ display: 'flex', alignItems: 'baseline' }}><h2 id="h-next" class="h2" style={{ flex: 1 }}>Up next</h2><button class="linkish" onClick={() => setModal({ kind: 'calendars' })}>{s.calendars.length ? 'Calendars' : 'Import a calendar'}</button></div>
+            {next.length ? next.map(({ key, date, u, d, e }) => e ? (
+              <div key={key} class="next-row">
+                <span class="when"><b>{date.getDate()}</b><span>{short(date).slice(0, 3)}</span></span>
+                <span class="grow"><span style={{ fontWeight: 600 }}>{e.title}</span><span class="note"><span class="dot" style={{ background: e.color }} aria-hidden="true" />{e.cal}{e.time ? `, ${clock(e.time)}` : ''}{e.days > 1 ? `, through ${short(new Date(new Date(e.date + 'T12:00').getTime() + (e.days - 1) * 864e5)).slice(4)}` : ''}</span></span>
+              </div>
+            ) : (
+              <button key={key} class="next-row" onClick={() => ui({ unitId: u.id, view: d.slot.pt ? 'cal' : 'lesson', sel: d.slot.code })}>
                 <span class="when"><b>{d.date.getDate()}</b><span>{short(d.date).slice(0, 3)}</span></span>
-                <span class="grow"><span style={{ fontWeight: 600 }}>{d.slot.title}{d.slot.of > 1 ? `, day ${d.slot.part}` : ''}</span><span class="note">{u.course} · {d.slot.pt ? 'Performance task' : 'Lesson ' + d.slot.code.slice(1)}</span></span>
+                <span class="grow"><span style={{ fontWeight: 600 }}>{d.slot.title}{d.slot.of > 1 ? `, day ${d.slot.part}` : ''}</span><span class="note">{u.course}, {d.slot.pt ? 'Performance task' : 'Lesson ' + d.slot.code.slice(1)}</span></span>
                 <Icon d="chevRight" size={16} />
               </button>
-            )) : <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Nothing scheduled yet. Lessons show up here once a unit has dates in Pacing.</p>}
+            )) : <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Nothing scheduled.</p>}
           </section>
           <section class="panel" aria-labelledby="h-todo">
             <h2 id="h-todo" class="h2">To do</h2>
@@ -125,7 +139,7 @@ export function HomeView({ s, setModal }) {
                 <input type="checkbox" onChange={() => { toggleTask(t.note.id, t.i); toast('Checked off', { label: 'Undo', run: () => toggleTask(t.note.id, t.i) }); }} />
                 <span class="grow"><span>{t.t}</span><button class="note linkish" onClick={(e) => { e.preventDefault(); ui({ view: 'notes', noteId: t.note.id, notesFilter: 'all' }); }}>{t.note.title || 'Untitled'}</button></span>
               </label>
-            )) : <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>No open checklist items. Checklists in any note show up here.</p>}
+            )) : <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Nothing to do.</p>}
           </section>
         </div>
 
@@ -150,9 +164,9 @@ export function HomeView({ s, setModal }) {
               const days = schedule(u).days.filter((d) => d.slot);
               return (
                 <button key={u.id} class="note-card unit-card" onClick={() => ui({ unitId: u.id, view: 'map' })}>
-                  <span class="mono muted" style={{ fontSize: 12 }}>{u.course}</span>
-                  <span style={{ fontWeight: 600, fontSize: 17 }}>{u.num} · {u.title}</span>
-                  <span class="muted" style={{ fontSize: 13 }}>{u.items.filter((i) => i.stage === 3).length} lessons{days.length ? ` · ${short(days[0].date)} to ${short(days[days.length - 1].date)}` : ''}</span>
+                  <span class="muted" style={{ fontSize: 13 }}>{u.course}</span>
+                  <span style={{ fontWeight: 600, fontSize: 17 }}>{u.num}, {u.title}</span>
+                  <span class="muted" style={{ fontSize: 13 }}>{u.items.filter((i) => i.stage === 3).length} lessons{days.length ? `, ${short(days[0].date)} to ${short(days[days.length - 1].date)}` : ''}</span>
                 </button>
               );
             })}
@@ -168,7 +182,7 @@ export function HomeView({ s, setModal }) {
               <button class="btn" type="submit" disabled={!q.trim()}>Ask</button>
             </form>
             {ask && <div class="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 14, borderRadius: 12, background: 'var(--bg)' }} aria-live="polite">
-              <span class="muted" style={{ fontSize: 12, fontWeight: 600 }}>{ask.status === 'done' ? 'Claude · Draft' : 'Claude'} · reads {ask.notes.length} matching note{ask.notes.length === 1 ? '' : 's'}, never locked ones</span>
+              <span class="muted" style={{ fontSize: 12, fontWeight: 600 }}>{ask.status === 'done' ? 'Claude draft' : 'Claude'}, reads {ask.notes.length} matching note{ask.notes.length === 1 ? '' : 's'}, never locked ones</span>
               {ask.status === 'working' && <span>Reading your notes…</span>}
               {ask.status === 'error' && <span>{ask.err}</span>}
               {ask.status === 'done' && <>

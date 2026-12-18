@@ -324,7 +324,7 @@ export function BoardView({ s, unit }) {
           <button class="btn sm quiet" onClick={() => setSel(new Set())}>Done</button>
         </div>
       )}
-      {linkFrom && <div class="float glass pop-in" role="status" style={{ top: 16, left: '50%', transform: 'translateX(-50%)', padding: '10px 16px', borderRadius: 999, fontSize: 13 }}>Now tap the card to connect to. Tap a connected pair to remove the line.</div>}
+      {linkFrom && <div class="float glass pop-in" role="status" style={{ top: 16, left: '50%', transform: 'translateX(-50%)', padding: '10px 16px', borderRadius: 12, fontSize: 13 }}>Now tap the card to connect to. Tap a connected pair to remove the line.</div>}
       {!unit.items.length && !unit.stickies.length && !unit.ink.length && !(unit.images || []).length && <div class="float empty" style={{ inset: 0, pointerEvents: 'none' }}><Icon d="map" size={28} /><span>An empty board. Draw with Apple Pencil, or pick a tool below.</span></div>}
 
       <div class="float vgroup glass" role="group" aria-label="Undo and redo" style={{ bottom: 16, [lefty ? 'right' : 'left']: 16 }}>

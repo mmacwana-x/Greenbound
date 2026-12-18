@@ -8,7 +8,7 @@ export function slidesFor(unit, code) {
   const it = unit.items.find((i) => i.code === code); const L = unit.lessons[code];
   if (!it || !L) return [];
   const ag = L.agenda;
-  const out = [{ kind: 'title', big: it.title, small: `${unit.course} · Lesson ${code.slice(1)}` }];
+  const out = [{ kind: 'title', big: it.title, small: `${unit.course}, Lesson ${code.slice(1)}` }];
   if (text(unit.plan.question)) out.push({ kind: 'question', small: 'Our driving question', big: text(unit.plan.question) });
   if (ag[0]) out.push({ kind: 'step', small: ag[0].name || 'Do now', big: ag[0].what, min: ag[0].min });
   if (ag.length) out.push({ kind: 'agenda', small: 'Today', list: ag.map((a) => [a.min, a.name, a.what]) });
@@ -24,7 +24,7 @@ function Slide({ sl, scale = 1 }) {
   const f = (n) => n * scale + 'px';
   return (
     <div style={{ position: 'absolute', inset: 0, padding: f(64), display: 'flex', flexDirection: 'column', justifyContent: sl.kind === 'title' || sl.kind === 'question' ? 'center' : 'flex-start', gap: f(24), background: sl.kind === 'question' ? 'var(--acc)' : 'var(--bg)', color: sl.kind === 'question' ? 'var(--onAcc)' : 'var(--text)', overflow: 'hidden' }}>
-      <span style={{ fontSize: f(22), fontWeight: 600, opacity: .7 }}>{sl.small}{sl.min ? ` · ${sl.min} min` : ''}</span>
+      <span style={{ fontSize: f(22), fontWeight: 600, opacity: .7 }}>{sl.small}{sl.min ? `, ${sl.min} min` : ''}</span>
       {sl.big && <span style={{ fontSize: f(sl.kind === 'title' || sl.kind === 'question' ? 68 : 54), fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.08 }}>{sl.big}</span>}
       {sl.list && <div style={{ display: 'flex', flexDirection: 'column', gap: f(14) }}>{sl.list.map(([m, n, w], i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: `${f(80)} ${f(220)} 1fr`, fontSize: f(28), alignItems: 'baseline' }}><span style={{ fontWeight: 300 }}>{m}′</span><span style={{ fontWeight: 600 }}>{n}</span><span style={{ opacity: .75 }}>{w}</span></div>)}</div>}
       {sl.items && <ul style={{ margin: 0, paddingLeft: f(36), display: 'flex', flexDirection: 'column', gap: f(14), fontSize: f(34) }}>{sl.items.map((x, i) => <li key={i}>{x}</li>)}</ul>}
@@ -39,7 +39,6 @@ export function SlidesView({ s, unit, setPresent }) {
       <div class="page" style={{ maxWidth: 900, gap: 24 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <h1 class="h1">Slides</h1>
-          <p class="muted" style={{ fontSize: 14 }}>Each deck is built from its lesson. Edit the lesson and the slides follow.</p>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 20 }}>
           {items.map((it) => {
@@ -87,7 +86,7 @@ export function Presenter({ unit, present, setPresent }) {
             else { const r = e.currentTarget.getBoundingClientRect(); go(e.clientX - r.left < r.width / 3 ? -1 : 1); }
           }}>
           <div class="slide-anim" key={i}><Slide sl={deck[i]} scale={1} /></div>
-          <span class="muted" style={{ position: 'absolute', left: 24, bottom: 20, fontSize: 14 }}>{i + 1} / {deck.length} · swipe or use the arrow keys</span>
+          <span class="muted" style={{ position: 'absolute', left: 24, bottom: 20, fontSize: 14 }}>{i + 1} of {deck.length}</span>
         </div>
       ) : <Board unit={unit} />}
       <button class="ib glass" style={{ position: 'absolute', top: 20, right: 20, zIndex: 2 }} aria-label="Stop presenting" onClick={close}><Icon d="x" size={16} /></button>

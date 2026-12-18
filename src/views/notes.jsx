@@ -108,7 +108,7 @@ export function NotesView({ s }) {
     <div class={'notes-split' + pane}>
       <div class="notes-list" role="navigation" aria-label={title}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px 4px', position: 'relative' }}>
-          <h1 style={{ flex: 1, fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</h1>
+          <h1 class="h1" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</h1>
           <button class="ib" style={{ background: 'var(--card)', color: 'var(--text)' }} aria-label="New note" aria-haspopup="menu" aria-expanded={String(menu === 'new')} onClick={() => setMenu(menu === 'new' ? null : 'new')}><Icon d="compose" size={18} /></button>
           {menu === 'new' && <Menu label="New note" onClose={() => setMenu(null)} style={{ top: 48, right: 0 }} items={templates} />}
         </div>
@@ -117,7 +117,7 @@ export function NotesView({ s }) {
           {list.map((n) => (
             <button key={n.id} class="note-row" aria-current={cur?.id === n.id ? 'page' : 'false'} onClick={() => ui({ noteId: n.id })}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 15 }}>{n.pinned && <Icon d="pin" size={14} />}{n.locked && <Icon d="lock" size={14} />}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.title || 'New note'}</span></span>
-              <span class="muted" style={{ fontSize: 13 }}>{when(n.updated)} · {s.notebooks.find((b) => b.id === n.notebook)?.name || 'Notes'}</span>
+              <span class="muted" style={{ fontSize: 13 }}>{when(n.updated)}, {s.notebooks.find((b) => b.id === n.notebook)?.name || 'Notes'}</span>
               <span class="muted" style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.locked ? 'Locked' : plain(n.html).split('\n')[0] || 'No text yet'}</span>
             </button>
           ))}
@@ -126,7 +126,7 @@ export function NotesView({ s }) {
       </div>
       <div class="note-pane" style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         {cur ? <NoteEditor key={cur.id} s={s} note={cur} back={size === 'compact' ? () => ui({ noteId: null }) : null} /> : (
-          <div class="empty" style={{ position: 'absolute', inset: 0 }}><Icon d="compose" size={32} /><span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text)' }}>Write anything</span><span>Lesson ideas, meeting notes, a quick thought. Type # for a heading, - for a list, [] for a checklist.</span><button class="btn" onClick={() => makeNote()}>New note</button></div>
+          <div class="empty" style={{ position: 'absolute', inset: 0 }}><Icon d="compose" size={32} /><span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text)' }}>Write anything</span><span>Type # for a heading, - for a list, [] for a checklist.</span><button class="btn" onClick={() => makeNote()}>New note</button></div>
         )}
       </div>
     </div>
@@ -173,9 +173,9 @@ function NoteEditor({ s, note, back }) {
       <div class="scroll note-scroll" style={{ padding: '80px 48px 120px' }}>
         <article class="fade-in" style={{ zoom: 'var(--zoom)', maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12, borderBottom: '1px solid var(--rule)', position: 'relative' }}>
-            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="Title" label="Note title" style={{ fontSize: 32, fontWeight: 600, letterSpacing: '-0.025em', fontFamily: 'var(--doc-font)' }} />
+            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="Title" label="Note title" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.12, fontFamily: 'var(--doc-font)' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }} class="muted">
-              <span>Edited {when(note.updated)}</span><span>·</span><span>{book?.name || 'Notes'}</span>
+              <span>Edited {when(note.updated)}, {book?.name || 'Notes'}</span>
               <span style={{ flex: 1 }} />
               {note.locked && unlocked && <button class="ib sm noprint" aria-label="Lock now" onClick={() => lock.lockNow()}><Icon d="lock" size={16} /></button>}
               <button class="ib sm noprint" aria-label={note.pinned ? 'Unpin note' : 'Pin note'} aria-pressed={String(note.pinned)} onClick={() => setN({ pinned: !note.pinned })}><Icon d="pin" size={16} /></button>
@@ -186,7 +186,7 @@ function NoteEditor({ s, note, back }) {
           {isLockedView ? (
             <div class="empty" style={{ padding: '64px 0' }}><Icon d="lock" size={32} /><span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text)' }}>This note is locked</span><span>Enter your notes passcode to view it.</span><button class="btn" onClick={() => setSheet('unlock')}>View note</button></div>
           ) : (
-            <Editable html={body} onChange={saveBody} ph="Start writing. # heading, - list, [] checklist, ** bold, [[ link to a note" label="Note text" style={{ fontSize: 17, minHeight: 320 }} />
+            <Editable html={body} onChange={saveBody} ph="Start writing" label="Note text" style={{ fontSize: 17, minHeight: 320 }} />
           )}
           {backlinks.length > 0 && !isLockedView && (
             <section class="noprint" style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--rule)', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -249,14 +249,14 @@ function TrashView({ s }) {
     <div class="scroll">
       <div class="page" style={{ maxWidth: 760, gap: 20 }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}><h1 class="h1">Recently deleted</h1><span class="muted" style={{ fontSize: 14 }}>Items stay here for 30 days, then they’re removed for good.</span></div>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}><h1 class="h1">Recently deleted</h1><span class="muted" style={{ fontSize: 14 }}>Removed for good after 30 days.</span></div>
           {s.trash.length > 0 && <button class="btn ghost sm danger-text" onClick={() => { purgeTrash(); toast('Recently deleted is empty', { label: 'Undo', run: undo }); }}>Delete all now</button>}
         </div>
         <div class="rows">
           {s.trash.map((t) => (
             <div class="rowline" key={t.id}>
               <span class="muted"><Icon d={t.kind === 'unit' ? 'map' : t.kind === 'notebook' ? 'folder' : 'notebook'} size={20} /></span>
-              <span class="grow"><span style={{ fontWeight: 600 }}>{t.label}</span><span class="note">{kinds[t.kind]} · {days(t.deletedAt)} days left</span></span>
+              <span class="grow"><span style={{ fontWeight: 600 }}>{t.label}</span><span class="note">{kinds[t.kind]}, {days(t.deletedAt)} days left</span></span>
               <button class="btn ghost sm" onClick={() => { restoreFromTrash(t.id); toast('Restored', { label: 'Undo', run: undo }); }}>Restore</button>
               <button class="ib sm" aria-label={'Delete ' + t.label + ' now'} onClick={() => { purgeTrash(t.id); toast('Deleted', { label: 'Undo', run: undo }); }}><Icon d="trash" size={16} /></button>
             </div>
