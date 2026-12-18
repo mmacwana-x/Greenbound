@@ -41,7 +41,7 @@ npm run build      # outputs dist/
 Every push to `main` builds the app and publishes it with GitHub Actions (`.github/workflows/pages.yml`).
 
 1. The first time only: in the repository, go to Settings › Pages and set Source to **GitHub Actions**.
-2. Open https://mmacwana-x.github.io/greenbound/ in Safari on the iPad and tap Share › Add to Home Screen.
+2. Open https://mmacwana-x.github.io/Greenbound/ in Safari on the iPad and tap Share › Add to Home Screen.
 3. Open Greenbound from the Home Screen. It runs full screen and keeps working offline.
 
 ## Turn on Claude
