@@ -83,7 +83,7 @@ export function HomeView({ s, setModal }) {
         </header>
 
         <section class="capture" aria-label="Quick capture">
-          <textarea ref={ta} rows={2} placeholder="Capture a thought… (⌘↩ saves)" aria-label="Quick note" value={draft}
+          <textarea ref={ta} rows={2} placeholder="Capture a thought…" title="⌘ Return saves" aria-label="Quick note" value={draft}
             onInput={(e) => { setDraft(e.currentTarget.value); e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = Math.min(220, e.currentTarget.scrollHeight) + 'px'; }}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); capture(); } }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>

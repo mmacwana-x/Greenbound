@@ -166,3 +166,12 @@ export function insertHtml(html, fallbackEl) {
   if (ed) { hydrate(ed); ed.dispatchEvent(new Event('input', { bubbles: true })); }
   saved = null;
 }
+
+// Screen size classes, by the app's own width (this also covers iPad Split View and Slide Over).
+// compact: phones and narrow Split View. mid: iPad portrait. wide: iPad landscape and desktop.
+const sizeOf = () => { const w = window.innerWidth; return w < 700 ? 'compact' : w < 1100 ? 'mid' : 'wide'; };
+export function useSize() {
+  const [sz, setSz] = useState(sizeOf);
+  useEffect(() => { const f = () => setSz(sizeOf()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  return sz;
+}

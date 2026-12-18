@@ -47,7 +47,7 @@ export function htmlToMd(html, attName = (id) => id) {
   return block(box).replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
-const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font:17px/1.55 -apple-system,system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;color:#141415}mark{background:#ffe27a}ul.check{list-style:none;padding-left:0}ul.check li:before{content:'☐ '}ul.check li.done:before{content:'☑ '}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px}pre{background:#f2f2f2;padding:12px;border-radius:8px;overflow:auto}.att-x,[data-act]{display:none}</style></head><body><h1>${title}</h1>${body}</body></html>`;
+const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font:17px/1.55 -apple-system,system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;color:#141415}mark{background:#ffe27a}ul.check{list-style:none;padding-left:0}ul.check li{position:relative;padding-left:28px}ul.check li:before{content:'';position:absolute;left:0;top:.2em;width:16px;height:16px;border:1.5px solid #8a8a8a;border-radius:50%}ul.check li.done:before{background:#2E4A3C;border-color:#2E4A3C}ul.check li.done{color:#6b6b6b;text-decoration:line-through}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px}pre{background:#f2f2f2;padding:12px;border-radius:8px;overflow:auto}.att-x,[data-act]{display:none}</style></head><body><h1>${title}</h1>${body}</body></html>`;
 
 // Build the whole export: Markdown/, HTML/, attachments/, plus the full .greenbound backup.
 export async function exportAll(s) {
@@ -67,7 +67,7 @@ export async function exportAll(s) {
     if (note.locked) { files[`Markdown/${book}/${fn}.md`] = strToU8(`# ${note.title}\n\nThis note is locked. Unlock it in Greenbound to export its text.\n`); continue; }
     const md = `# ${note.title || 'Untitled'}\n\n` + htmlToMd(note.html, (id) => names.get(id) || id).replace(/\(attachments\//g, '(../../attachments/');
     files[`Markdown/${book}/${fn}.md`] = strToU8(md);
-    const html = (note.html || '').replace(/<img([^>]*)>/g, '<img$1>').replace(/data-att="([^"]+)"([^>]*)><button[^>]*>×<\/button><img/g, (m, id, rest) => `data-att="${id}"${rest}><img src="../../attachments/${encodeURI(names.get(id) || id)}"`);
+    const html = (note.html || '').replace(/<img([^>]*)>/g, '<img$1>').replace(/data-att="([^"]+)"([^>]*)><button[^>]*>[\s\S]*?<\/button><img/g, (m, id, rest) => `data-att="${id}"${rest}><img src="../../attachments/${encodeURI(names.get(id) || id)}"`);
     files[`HTML/${book}/${fn}.html`] = strToU8(page(note.title || 'Untitled', html));
   }
   files['Greenbound backup.greenbound'] = strToU8(JSON.stringify({ greenbound: 2, exported: new Date().toISOString(), units: s.units, notes: s.notes, notebooks: s.notebooks, templates: s.templates, settings: { ...s.settings, claudeUrl: '', lock: null } }));

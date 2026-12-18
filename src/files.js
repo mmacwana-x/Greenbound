@@ -30,7 +30,7 @@ export function hydrate(root) {
 
 export function figureHtml(id, kind, name, extra = '') {
   const safe = (name || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const del = '<button class="att-x" data-act="remove" aria-label="Remove attachment">×</button>';
+  const del = '<button class="att-x" data-act="remove" aria-label="Remove attachment"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg></button>';
   if (kind === 'image') return `<figure class="att img" contenteditable="false" data-att="${id}">${del}<img alt="${safe}"><figcaption>${safe}${extra}</figcaption></figure><p><br></p>`;
   if (kind === 'audio') return `<figure class="att audio" contenteditable="false" data-att="${id}">${del}<audio controls preload="metadata"></audio><figcaption>${safe}</figcaption></figure><p><br></p>`;
   const ext = (name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();

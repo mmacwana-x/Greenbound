@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, ui, update, updUnit, curUnit, undo, redo, saveStatus } from './store.js';
 import { makeTheme, themeVars } from './theme.js';
-import { Icon, Toast, toast, Field } from './ui.jsx';
+import { Icon, Toast, toast, Field, useSize, Menu } from './ui.jsx';
 import { STAGES, kindOf, uid } from './model.js';
 import { schedule, short, lessonText, mailto, icsFor, gcalLink, download, lessonItems, datesFor } from './util.js';
 import { contextFor, SUGGEST, askClaude } from './claude.js';
@@ -27,6 +27,9 @@ export function App() {
   const [modal, setModal] = useState(null);
   const [present, setPresent] = useState(null);
   const [boot, setBoot] = useState('show'); // show → leaving → done
+  const size = useSize();
+  // Sidebars sit beside the page on wide screens and slide over it on narrower ones.
+  useEffect(() => { ui(size === 'wide' ? { rail: true } : { rail: false, insp: false }); }, [size]);
   const prevView = useRef(s.ui.view);
   useEffect(() => {
     const m = matchMedia('(prefers-color-scheme: dark)'), r = matchMedia('(prefers-reduced-motion: reduce)');
@@ -62,13 +65,19 @@ export function App() {
   const needsUnit = UNIT_VIEWS.includes(view) && !unit;
   const showRail = s.ui.rail && view !== 'home';
   const showInsp = s.ui.insp && view !== 'home' && (unit || view === 'notes');
+  const overlay = size !== 'wide' && (showRail || showInsp);
+  // On narrower screens the sidebar slides away once you pick something in it.
+  const pickKey = [view, s.ui.sel, s.ui.noteId, s.ui.notesFilter, s.ui.unitId].join('|');
+  const firstPick = useRef(true);
+  useEffect(() => { if (firstPick.current) { firstPick.current = false; return; } if (size !== 'wide' && s.ui.rail) ui({ rail: false }); }, [pickKey]);
 
   return (
-    <div class={'app' + (st.lefty ? ' lefty' : '') + (reduce ? ' reduce-motion' : '')} style={vars}>
-      <Header {...ctx} pop={pop} />
+    <div class={'app sz-' + size + (st.lefty ? ' lefty' : '') + (reduce ? ' reduce-motion' : '')} style={vars}>
+      <Header {...ctx} pop={pop} size={size} />
       <div class="body">
         {showRail && <Rail {...ctx} />}
-        <main class={'main' + (showRail ? '' : ' flat')} aria-label={VIEWS.find((v) => v[0] === view)?.[1]}>
+        {overlay && <button class="side-scrim" aria-label="Close sidebar" onClick={() => ui({ rail: false, insp: false })} />}
+        <main class={'main' + (showRail && size === 'wide' ? '' : ' flat')} aria-label={VIEWS.find((v) => v[0] === view)?.[1]}>
           <div class="view" key={view + (UNIT_VIEWS.includes(view) ? unit?.id : '')}>
             {view === 'home' && <HomeView {...ctx} />}
             {view === 'notes' && <NotesView {...ctx} />}
@@ -82,6 +91,7 @@ export function App() {
         </main>
         {showInsp && <Inspector {...ctx} />}
       </div>
+      {size === 'compact' && <TabBar view={view} />}
       {pop && <Popover {...ctx} pop={pop} />}
       {modal && <Modals {...ctx} modal={modal} />}
       {present && <Presenter {...ctx} present={present} />}
@@ -102,7 +112,7 @@ function NoUnit({ setModal }) {
   );
 }
 
-function Header({ s, unit, setModal, setPop, setPresent, pop }) {
+function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
   const view = s.ui.view, st = s.settings, lefty = st.lefty;
   const claudeOpen = s.ui.insp && s.ui.ins === 'claude';
   const leftToggle = lefty ? () => ui({ insp: !s.ui.insp }) : () => ui({ rail: !s.ui.rail });
@@ -110,10 +120,38 @@ function Header({ s, unit, setModal, setPop, setPresent, pop }) {
   const [, tick] = useState(0);
   useEffect(() => { const h = setInterval(() => tick((x) => x + 1), 1500); return () => clearInterval(h); }, []);
   const apps = [
-    ['sync', saveStatus.error ? 'Couldn’t save. Tap for details' : 'Saved on this iPad. Tap for history', saveStatus.error ? 'cloudOff' : 'cloudOk'],
+    ['sync', saveStatus.error ? 'Couldn’t save. Tap for details' : 'Saved on this device. Tap for history', saveStatus.error ? 'cloudOff' : 'cloudOk'],
     ['mail', 'Mail', 'mail'], ['gcal', 'Calendar', 'calCheck'], ['classroom', 'Google Classroom', 'classroom']
   ];
   const railLabel = view === 'notes' ? 'Notebooks' : 'Unit outline';
+  const [menu, setMenu] = useState(null);
+  const openApp = (id) => id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id);
+  const appItems = apps.map(([id, label, d]) => [id === 'sync' ? (saveStatus.error ? 'Couldn’t save' : 'Saved. Version history') : label, d, () => openApp(id)]);
+  const toggleClaude = () => ui(claudeOpen ? { insp: false } : { insp: true, ins: 'claude', ...(view === 'home' ? { view: 'notes' } : {}) });
+  if (size === 'compact') {
+    const name = VIEWS.find((v) => v[0] === view)?.[1];
+    const more = [
+      ...appItems, null,
+      ['Share and export', 'share', () => setModal({ kind: 'share' })],
+      ['Present', 'play', () => setPresent({ kind: 'board' }), { disabled: !unit }],
+      ['Details panel', 'inspector', () => ui({ insp: !s.ui.insp }), { disabled: view === 'home' || (!unit && view !== 'notes') }],
+      null,
+      ['Standards library', 'book', () => setModal({ kind: 'standards' })],
+      ['Settings', 'settings', () => setModal({ kind: 'settings' })]
+    ];
+    return (
+      <header class="header compact">
+        <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0 : 1 }} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>
+        <span class="hd-title">{name}</span>
+        <button class="ib" aria-label="Search everything" onClick={() => setModal({ kind: 'search' })}><Icon d="search" /></button>
+        {st.claudeOn && <button class="ib" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={toggleClaude}><Icon d="sparkle" /></button>}
+        <div style={{ position: 'relative' }}>
+          <button class="ib" aria-label="More" aria-haspopup="menu" aria-expanded={String(menu === 'more')} onClick={() => setMenu(menu === 'more' ? null : 'more')}><Icon d="more" /></button>
+          {menu === 'more' && <Menu label="More" onClose={() => setMenu(null)} style={{ top: 48, right: 0 }} items={more} />}
+        </div>
+      </header>
+    );
+  }
   return (
     <header class="header">
       <div class="group" role="group" aria-label="Plan" style={{ flex: 1, flexDirection: lefty ? 'row-reverse' : 'row' }}>
@@ -128,15 +166,18 @@ function Header({ s, unit, setModal, setPop, setPresent, pop }) {
           </div>
           <span class="div" aria-hidden="true" />
           <button class="cb" aria-label="Search everything (⌘K)" title="Search (⌘K)" onClick={() => setModal({ kind: 'search' })}><Icon d="search" size={18} /></button>
-          {st.claudeOn && <button class="cb" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={() => ui(claudeOpen ? { insp: false } : { insp: true, ins: 'claude', ...(view === 'home' ? { view: 'notes' } : {}) })}><Icon d="sparkle" size={18} /></button>}
+          {st.claudeOn && <button class="cb" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={toggleClaude}><Icon d="sparkle" size={18} /></button>}
         </div>
       </div>
       <div class="group" role="group" aria-label="Connect and share" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
-        <div class="capsule">
-          {apps.map(([id, label, d]) => (
+        <div class="capsule" style={{ position: 'relative' }}>
+          {size === 'mid' ? (
+            <button class="cb live" aria-label="Saved status and connected apps" aria-haspopup="menu" aria-expanded={String(menu === 'apps' || !!pop)} onClick={() => setMenu(menu === 'apps' ? null : 'apps')}><Icon d={saveStatus.error ? 'cloudOff' : 'apps'} size={18} /></button>
+          ) : apps.map(([id, label, d]) => (
             <button key={id} class={'cb ' + (id === 'classroom' ? 'dim' : 'live')} aria-label={label} title={label} aria-expanded={String(pop === id)}
-              onClick={() => id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id)}><Icon d={d} size={18} /></button>
+              onClick={() => openApp(id)}><Icon d={d} size={18} /></button>
           ))}
+          {menu === 'apps' && <Menu label="Saved status and connected apps" onClose={() => setMenu(null)} style={{ top: 48, [lefty ? 'left' : 'right']: 0 }} items={appItems} />}
           <span class="div" aria-hidden="true" />
           <button class="cb live" aria-label="Share and export" title="Share and export" onClick={() => setModal({ kind: 'share' })}><Icon d="share" size={18} /></button>
         </div>
@@ -144,6 +185,25 @@ function Header({ s, unit, setModal, setPop, setPresent, pop }) {
         <button class="ib" aria-label={lefty ? railLabel : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={rightToggle}><Icon d="inspector" /></button>
       </div>
     </header>
+  );
+}
+
+// Phones get a tab bar, like iPhone apps: the four most used views, and More for the rest.
+function TabBar({ view }) {
+  const [more, setMore] = useState(false);
+  const main = ['home', 'notes', 'map', 'doc'];
+  const rest = VIEWS.filter((v) => !main.includes(v[0]));
+  const inRest = rest.some((v) => v[0] === view);
+  return (
+    <nav class="tabbar" aria-label="Views">
+      {VIEWS.filter((v) => main.includes(v[0])).map(([id, name, d]) => (
+        <button key={id} aria-current={view === id ? 'page' : 'false'} onClick={() => ui({ view: id })}><Icon d={d} size={22} /><span>{name}</span></button>
+      ))}
+      <div style={{ position: 'relative', flex: 1, display: 'flex' }}>
+        <button aria-current={inRest ? 'page' : 'false'} aria-haspopup="menu" aria-expanded={String(more)} onClick={() => setMore(!more)}><Icon d={inRest ? VIEWS.find((v) => v[0] === view)[2] : 'more'} size={22} /><span>{inRest ? VIEWS.find((v) => v[0] === view)[1] : 'More'}</span></button>
+        {more && <Menu label="More views" onClose={() => setMore(false)} style={{ bottom: 60, right: 4, top: 'auto' }} items={rest.map(([id, name, d]) => [name, d, () => ui({ view: id }), { checked: view === id }])} />}
+      </div>
+    </nav>
   );
 }
 
@@ -314,7 +374,7 @@ function ClaudePanel({ s, unit, setModal }) {
   if (!url) return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
       <span style={{ fontWeight: 600 }}>Connect Claude</span>
-      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Claude needs your Greenbound server, which keeps the API key off this iPad. Add its address once in Settings.</p>
+      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Claude needs your Greenbound server, which keeps the API key off this device. Add its address once in Settings.</p>
       <button class="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setModal({ kind: 'settings', tab: 'claude' })}>Open Claude settings</button>
     </div>
   );

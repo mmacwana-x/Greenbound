@@ -69,14 +69,14 @@ export function LessonView({ s, unit }) {
           <button class="btn ghost sm noprint" style={{ alignSelf: 'flex-start' }} onClick={() => up((l) => l.agenda.push({ id: uid(), min: 5, name: '', what: '' }))}><Icon d="plus" size={14} />Add step</button>
         </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32 }} class="rg">
           {listEditor('materials', 'Materials', null, 'Add material')}
           {listEditor('safety', 'Safety', 'warning', 'Add a safety rule')}
         </div>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h2 class="h2">Differentiation</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }} class="rg">
             {[['engagement', 'Engagement', 'Choice, relevance, collaboration'], ['representation', 'Representation', 'Visuals, models, vocabulary'], ['expression', 'Expression', 'Ways to show what they know']].map(([k, name, ph]) => (
               <div key={k} style={{ padding: 14, borderRadius: 12, background: 'var(--card)', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span class="label">{name}</span>

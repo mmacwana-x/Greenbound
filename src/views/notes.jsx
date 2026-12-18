@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { update, ui, undo, trash, restoreFromTrash, purgeTrash, settings as setS, getState } from '../store.js';
-import { Icon, Editable, Field, toast, Menu, Dialog, links } from '../ui.jsx';
+import { Icon, Editable, Field, toast, Menu, Dialog, links, useSize } from '../ui.jsx';
 import { NOTE_TEMPLATES, newNote, plain, tagsOf, uid } from '../model.js';
 import { FormatBar } from './format.jsx';
 import { noteMarkdown, safeName } from '../export.js';
@@ -92,16 +92,20 @@ export function NotesRail({ s }) {
 
 /* ---------- The Notes view ---------- */
 export function NotesView({ s }) {
+  const size = useSize();
   const f = s.ui.notesFilter || 'all';
   const [q, setQ] = useState('');
   const [menu, setMenu] = useState(null);
   if (f === 'trash') return <TrashView s={s} />;
   const list = filterNotes(s, f, q);
-  const cur = s.notes.find((n) => n.id === s.ui.noteId) || list[0] || null;
+  const picked = s.notes.find((n) => n.id === s.ui.noteId);
+  const cur = picked || (size === 'compact' ? null : list[0]) || null;
+  // Phones show the list or the note, never both, like Notes on iPhone.
+  const pane = size === 'compact' ? (picked ? ' show-note' : ' show-list') : '';
   const title = f === 'all' ? 'All notes' : f === 'pinned' ? 'Pinned' : f.startsWith('tag:') ? '#' + f.slice(4) : s.notebooks.find((b) => 'nb:' + b.id === f)?.name || 'Notes';
   const templates = [...NOTE_TEMPLATES.map(([id, name]) => [name, null, () => makeNote({ template: id === 'blank' ? null : id })]), ...(s.templates.length ? [null, ...s.templates.map((t) => [t.name, 'doc', () => makeNote({ template: t.id })])] : [])];
   return (
-    <div class="notes-split">
+    <div class={'notes-split' + pane}>
       <div class="notes-list" role="navigation" aria-label={title}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px 4px', position: 'relative' }}>
           <h1 style={{ flex: 1, fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</h1>
@@ -120,8 +124,8 @@ export function NotesView({ s }) {
         </div>
         {!list.length && (q ? <p class="muted" style={{ fontSize: 13, padding: 8 }}>No notes match “{q}”.</p> : <div class="empty"><Icon d="notebook" size={28} /><span>No notes here yet</span><button class="btn sm" onClick={() => makeNote()}>New note</button></div>)}
       </div>
-      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-        {cur ? <NoteEditor key={cur.id} s={s} note={cur} /> : (
+      <div class="note-pane" style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+        {cur ? <NoteEditor key={cur.id} s={s} note={cur} back={size === 'compact' ? () => ui({ noteId: null }) : null} /> : (
           <div class="empty" style={{ position: 'absolute', inset: 0 }}><Icon d="compose" size={32} /><span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text)' }}>Write anything</span><span>Lesson ideas, meeting notes, a quick thought. Type # for a heading, - for a list, [] for a checklist.</span><button class="btn" onClick={() => makeNote()}>New note</button></div>
         )}
       </div>
@@ -129,7 +133,7 @@ export function NotesView({ s }) {
   );
 }
 
-function NoteEditor({ s, note }) {
+function NoteEditor({ s, note, back }) {
   const [menu, setMenu] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [unlocked, setUnlocked] = useState(lock.isUnlocked());
@@ -164,8 +168,9 @@ function NoteEditor({ s, note }) {
   ];
   return (
     <>
-      {!isLockedView && <div class="float noprint" style={{ top: 12, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><FormatBar s={s} /></div></div>}
-      <div class="scroll" style={{ padding: '80px 48px 120px' }}>
+      {!isLockedView && <div class="float noprint fmt-wrap" style={{ top: 12, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><FormatBar s={s} /></div></div>}
+      {back && <button class="back-btn noprint" onClick={back}><Icon d="chevLeft" size={20} />Notes</button>}
+      <div class="scroll note-scroll" style={{ padding: '80px 48px 120px' }}>
         <article class="fade-in" style={{ zoom: 'var(--zoom)', maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12, borderBottom: '1px solid var(--rule)', position: 'relative' }}>
             <Field value={note.title} onChange={(v) => setN({ title: v })} ph="Title" label="Note title" style={{ fontSize: 32, fontWeight: 600, letterSpacing: '-0.025em', fontFamily: 'var(--doc-font)' }} />
@@ -226,7 +231,7 @@ export function PasscodeSheet({ mode, record, onDone, onClose }) {
   return (
     <Dialog title={mode === 'create' ? 'Set a notes passcode' : 'Enter notes passcode'} onClose={onClose} width={420}>
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {mode === 'create' && <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Locked notes are encrypted on this iPad with this passcode. If you forget it, locked notes can’t be recovered.</p>}
+        {mode === 'create' && <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Locked notes are encrypted on this device with this passcode. If you forget it, locked notes can’t be recovered.</p>}
         <input class="input" type="password" autoFocus autocomplete={mode === 'create' ? 'new-password' : 'current-password'} aria-label="Passcode" placeholder="Passcode" value={a} onInput={(e) => setA(e.currentTarget.value)} />
         {mode === 'create' && <input class="input" type="password" autocomplete="new-password" aria-label="Confirm passcode" placeholder="Confirm passcode" value={b} onInput={(e) => setB(e.currentTarget.value)} />}
         {err && <span role="alert" style={{ fontSize: 13, color: 'var(--O)', fontWeight: 600 }}>{err}</span>}

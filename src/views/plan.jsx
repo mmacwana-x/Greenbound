@@ -12,7 +12,7 @@ export function PlanView({ s, unit }) {
   const set = (k) => (html) => html !== unit.plan[k] && updUnit((u) => { u.plan[k] = html; }, { undoable: true });
   return (
     <>
-      <div class="float" style={{ top: 12, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><FormatBar s={s} /></div></div>
+      <div class="float fmt-wrap" style={{ top: 12, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><FormatBar s={s} /></div></div>
       <div class="scroll">
         <div class="page" style={{ zoom: 'var(--zoom)', paddingTop: 88, maxWidth: 820 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -25,7 +25,7 @@ export function PlanView({ s, unit }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <h2 class="h2">{name}</h2>
                 {rows.map(([k, label, ph]) => (
-                  <div key={k} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 16, alignItems: 'baseline' }}>
+                  <div key={k} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 16, alignItems: 'baseline' }} class="rg-tight">
                     <span class="muted" style={{ fontSize: 13 }}>{label}</span>
                     <Editable html={unit.plan[k]} onChange={set(k)} ph={ph} label={label} style={{ fontSize: 15 }} />
                   </div>

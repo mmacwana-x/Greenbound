@@ -54,7 +54,7 @@ export function RecordSheet({ onDone, onClose }) {
         {state !== 'rec'
           ? <button class="rec-btn" aria-label="Start recording" onClick={start}><span /></button>
           : <button class="rec-btn on" aria-label="Stop and save" onClick={stop}><span /></button>}
-        <p class="muted" style={{ fontSize: 13, textAlign: 'center', lineHeight: 1.45 }}>{state === 'error' ? 'Greenbound can’t use the microphone. Allow it in Settings › Safari › Microphone, or for the Home Screen app in its settings.' : state === 'rec' ? 'Recording. Tap to stop and add it to the note.' : 'The recording saves on this iPad, inside the note.'}</p>
+        <p class="muted" style={{ fontSize: 13, textAlign: 'center', lineHeight: 1.45 }}>{state === 'error' ? 'Greenbound can’t use the microphone. Allow it in Settings › Safari › Microphone, or for the Home Screen app in its settings.' : state === 'rec' ? 'Recording. Tap to stop and add it to the note.' : 'The recording saves on this device, inside the note.'}</p>
       </div>
     </Dialog>
   );
@@ -63,7 +63,7 @@ export function RecordSheet({ onDone, onClose }) {
 // Live dictation with Safari's speech recognition. Inserts the words as text.
 export function DictateSheet({ onDone, onClose }) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const [final, setFinal] = useState(''); const [interim, setInterim] = useState(''); const [on, setOn] = useState(false); const [err, setErr] = useState(SR ? '' : 'Dictation isn’t available in this browser. On iPad you can also tap the microphone on the keyboard.');
+  const [final, setFinal] = useState(''); const [interim, setInterim] = useState(''); const [on, setOn] = useState(false); const [err, setErr] = useState(SR ? '' : 'Dictation isn’t available in this browser. On iPad and iPhone you can also tap the microphone on the keyboard.');
   const r = useRef(null);
   useEffect(() => () => r.current?.abort(), []);
   const start = () => {

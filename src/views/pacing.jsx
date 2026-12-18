@@ -25,7 +25,7 @@ export function PacingView({ s, unit }) {
           <label class="muted" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>Task days <input type="number" min="0" max="10" value={unit.ptDays} onChange={(e) => updUnit((u) => { u.ptDays = Math.max(0, +e.currentTarget.value || 0); }, { undoable: true })} style={{ width: 52, border: '1px solid var(--rule)', borderRadius: 10, background: 'transparent', padding: '6px 8px' }} /></label>
           <button class="btn ghost sm" onClick={() => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar')}><Icon d="calCheck" size={16} />Add to calendar</button>
         </header>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }} class="week-grid">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => <span key={d} class="muted" style={{ fontSize: 13, paddingLeft: 4 }}>{d}</span>)}
           {weeks.flat().map((d) => {
             const sl = d.slot;

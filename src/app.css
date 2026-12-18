@@ -274,3 +274,94 @@ h1, h2, h3, p { margin: 0; }
 @media print { .view { position: static; animation: none; } .notes-list, .toolbar { display: none !important; } .notes-split { position: static; } }
 
 .ed:focus, .ed:focus-visible { outline: none; }
+
+/* ---------- Screen sizes ----------
+   wide: iPad landscape and desktop. mid: iPad portrait and wide Split View.
+   compact: phones and narrow Split View. Sizes follow the app's own width. */
+
+/* Sidebars slide over the page below wide */
+.side-scrim { position: absolute; inset: 0; z-index: 24; border: none; background: rgba(0,0,0,.32); animation: fadeIn .25s both; }
+.sz-mid .rail, .sz-compact .rail { position: absolute; top: 0; bottom: 0; left: 0; z-index: 25; box-shadow: 0 0 40px rgba(0,0,0,.3); animation: railIn .32s var(--spring) both; }
+.sz-mid .insp, .sz-compact .insp { position: absolute; top: 0; bottom: 0; right: 0; z-index: 25; box-shadow: 0 0 40px rgba(0,0,0,.3); animation: inspIn .32s var(--spring) both; }
+.lefty.sz-mid .rail, .lefty.sz-compact .rail { left: auto; right: 0; }
+.lefty.sz-mid .insp, .lefty.sz-compact .insp { right: auto; left: 0; }
+.body { position: relative; }
+@keyframes railIn { from { transform: translateX(-100%); } }
+@keyframes inspIn { from { transform: translateX(100%); } }
+.reduce-motion .rail, .reduce-motion .insp { animation-name: fadeIn !important; }
+.sz-mid .rail { width: 300px; }
+.sz-mid .insp { width: 360px; }
+
+/* iPad portrait */
+.sz-mid .header { gap: 8px; padding: 0 12px; }
+.sz-mid .home { padding: 32px 32px 80px; }
+.sz-mid .note-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sz-mid .notes-list { width: 280px; }
+.sz-mid .note-scroll { padding: 80px 32px 120px !important; }
+.sz-mid .page { padding: 32px 32px 80px; }
+
+/* Phones */
+.sz-compact .header.compact { height: 52px; gap: 2px; padding: 0 6px; }
+.hd-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sz-compact .main { border-radius: 0; }
+.sz-compact .rail { width: min(320px, 86vw); }
+.sz-compact .insp { width: 100%; }
+.tabbar { flex: none; display: flex; background: var(--chrome); border-top: 1px solid var(--rule); padding: 4px 4px 2px; }
+.tabbar > button, .tabbar > div > button { flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: none; background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 600; border-radius: 12px; }
+.tabbar > button[aria-current='page'], .tabbar > div > button[aria-current='page'] { color: var(--text); }
+.tabbar > button[aria-current='page'] svg, .tabbar > div > button[aria-current='page'] svg { color: var(--ink); }
+.tabbar .menu { min-width: 200px; }
+.sz-compact .toast { bottom: 84px; max-width: calc(100% - 24px); }
+
+.sz-compact .home { padding: 20px 16px 48px; gap: 22px; }
+.sz-compact .home .h1 { font-size: 34px !important; }
+.sz-compact .steps, .sz-compact .home-grid { grid-template-columns: minmax(0, 1fr); }
+.sz-compact .note-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sz-compact .note-card { min-height: 96px; padding: 14px; }
+.sz-compact .capture textarea { font-size: 17px; }
+
+.sz-compact .notes-list { width: 100%; border-right: none; padding: 12px; }
+.notes-split.show-list .note-pane, .notes-split.show-note .notes-list { display: none; }
+.back-btn { position: absolute; top: 10px; left: 6px; z-index: 6; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 12px 0 6px; border: none; border-radius: 999px; background: transparent; color: var(--ink); font-size: 16px; font-weight: 500; }
+.sz-compact .note-scroll { padding: 112px 18px 96px !important; }
+.sz-compact .fmt-wrap { padding: 0 8px; }
+.sz-compact .notes-split .fmt-wrap { top: 56px !important; }
+.sz-compact .fmt-wrap > div { max-width: 100%; min-width: 0; }
+.sz-compact .fmt-wrap .toolbar { overflow-x: auto; scrollbar-width: none; }
+.sz-compact .fmt-wrap .toolbar::-webkit-scrollbar { display: none; }
+.sz-compact .fmt-wrap .toolbar .tb { flex: none; }
+
+.sz-compact .page { padding: 24px 18px 64px; gap: 28px; }
+.sz-compact .page[style*='padding-top'] { padding-top: 72px !important; }
+.sz-compact .rg { grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; }
+.sz-compact .rg-tight { grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; }
+.sz-mid .rg[style*='repeat(3'] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.sz-compact .week-grid { grid-template-columns: repeat(5, minmax(108px, 1fr)) !important; overflow-x: auto; padding-bottom: 6px; }
+.sz-compact { --pad-x: 18px; --pad-y: 24px; }
+
+/* Board: the tool bar scrolls sideways on phones; pinch replaces the zoom buttons */
+.sz-compact [aria-label='Whiteboard tools'] { bottom: 12px !important; left: 8px !important; right: 8px; transform: none !important; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+.sz-compact [aria-label='Whiteboard tools']::-webkit-scrollbar { display: none; }
+.sz-compact [aria-label='Whiteboard tools'] > * { flex: none; }
+.sz-compact [aria-label='Zoom'] { display: none; }
+.sz-compact [aria-label='Undo and redo'] { bottom: 72px !important; }
+.sz-compact [aria-label='Selection'] { max-width: calc(100% - 16px); }
+
+/* Dialogs become sheets from the bottom on phones */
+.sz-compact .scrim { padding: 0; align-items: flex-end !important; }
+.sz-compact .search-scrim { padding-top: 0 !important; }
+.sz-compact .dialog { width: 100% !important; max-width: 100%; max-height: 94%; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.sz-compact .dialog .db { padding: 8px 18px 24px; }
+.sz-compact .settings-split { flex-direction: column; height: 78vh !important; }
+.sz-compact .settings-tabs { width: auto !important; flex-direction: row !important; overflow-x: auto; padding: 8px 10px !important; flex: none !important; scrollbar-width: none; }
+.sz-compact .settings-tabs::-webkit-scrollbar { display: none; }
+.sz-compact .settings-tabs h2 { display: none; }
+.sz-compact .settings-tabs button { flex: none; white-space: nowrap; }
+.sz-compact .popover { left: 8px !important; right: 8px !important; width: auto; top: 56px; }
+.sz-mid .popover { right: 120px; }
+
+/* Desktop: keep reading widths comfortable and show hover states for a mouse */
+@media (hover: hover) and (pointer: fine) {
+  .capsule .cb:hover:not([aria-selected='true']), .ib:hover, .tabbar button:hover { background: var(--hover); }
+  .note-row:hover:not([aria-current='page']), .note-card:hover, .next-row:hover, .steps button:hover { background: var(--hover); }
+}

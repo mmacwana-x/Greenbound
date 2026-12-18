@@ -36,8 +36,8 @@ function Settings({ s, modal, close }) {
   const st = s.settings;
   return (
     <Dialog title="Settings" onClose={close} width={820} wide>
-      <div style={{ display: 'flex', height: 600, maxHeight: '100%' }}>
-        <div role="tablist" aria-label="Settings" aria-orientation="vertical" style={{ width: 210, flex: 'none', background: 'var(--chrome)', padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div class="settings-split" style={{ display: 'flex', height: 600, maxHeight: '100%' }}>
+        <div class="settings-tabs" role="tablist" aria-label="Settings" aria-orientation="vertical" style={{ width: 210, flex: 'none', background: 'var(--chrome)', padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
           <h2 style={{ fontSize: 22, fontWeight: 600, padding: '0 8px 12px' }}>Settings</h2>
           {TABS.map(([id, name, d]) => (
             <button key={id} role="tab" aria-selected={String(tab === id)} onClick={() => setTab(id)} style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 'none', borderRadius: 10, background: tab === id ? 'var(--hover)' : 'transparent', color: tab === id ? 'var(--text)' : 'var(--soft)', fontWeight: tab === id ? 600 : 500, textAlign: 'left', fontSize: 14 }}><Icon d={d} size={18} />{name}</button>
@@ -48,9 +48,9 @@ function Settings({ s, modal, close }) {
           <div class="db" style={{ flex: 1 }}>
             {tab === 'appearance' && <>
               <div class="seg" role="radiogroup" aria-label="Appearance">
-                {[['system', 'Match iPad'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(st.theme === k)} onClick={() => setS({ theme: k })}>{n}</button>)}
+                {[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(st.theme === k)} onClick={() => setS({ theme: k })}>{n}</button>)}
               </div>
-              <p class="muted" style={{ fontSize: 13 }}>Match iPad follows Light and Dark in your iPad’s Display settings.</p>
+              <p class="muted" style={{ fontSize: 13 }}>Automatic follows Light and Dark in your device’s display settings.</p>
               <Row name="Class period" note="Used for the agenda total in every lesson.">
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="number" min="20" max="120" value={st.period} aria-label="Minutes per class period" onChange={(e) => setS({ period: +e.currentTarget.value || 50 })} style={{ width: 64, border: '1px solid var(--rule)', borderRadius: 10, background: 'transparent', padding: '8px' }} />min</label>
               </Row>
@@ -117,14 +117,14 @@ function Settings({ s, modal, close }) {
                 <Row name="Google Classroom, Canvas, Schoology" note="Posting materials to a class comes after Drive sign-in."><span class="muted" style={{ fontSize: 13 }}>Later</span></Row>
                 <Row name="Zotero" note="Bringing saved citations into Sources."><span class="muted" style={{ fontSize: 13 }}>Later</span></Row>
               </div>
-              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Greenbound only sends what you choose to send. Nothing leaves this iPad on its own.</p>
+              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Greenbound only sends what you choose to send. Nothing leaves this device on its own.</p>
             </>}
             {tab === 'account' && <div class="rows">
               <div style={{ padding: '12px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <label class="label" for="nm">Your name</label>
                 <input id="nm" class="input" placeholder="Shown in the sidebar" defaultValue={st.name} onBlur={(e) => setS({ name: e.currentTarget.value.trim() })} />
               </div>
-              <Row name="Where your work lives" note="Everything saves on this iPad, even offline. Back up from Share › Unit backup until Drive sync arrives." />
+              <Row name="Where your work lives" note="Everything saves on this device, even offline. Back up from Share › Unit backup until Drive sync arrives." />
               <Row name="Storage" note={persistNote()} />
               <Row name="Recently deleted" note="Deleted notes, notebooks and units stay for 30 days."><button class="btn ghost sm" onClick={() => { ui({ view: 'notes', notesFilter: 'trash' }); close(); }}>Open</button></Row>
             </div>}
@@ -138,7 +138,7 @@ function Settings({ s, modal, close }) {
 }
 let persisted = null;
 navigator.storage?.persisted?.().then((v) => { persisted = v; });
-const persistNote = () => persisted ? 'Protected: iPadOS won’t clear Greenbound’s storage to free space.' : 'Add Greenbound to your Home Screen so iPadOS keeps its storage.';
+const persistNote = () => persisted ? 'Protected: your device won’t clear Greenbound’s storage to free space.' : 'Add Greenbound to your Home Screen so your device keeps its storage.';
 
 function PrivacySettings({ st }) {
   const [sheet, setSheet] = useState(null);
@@ -146,10 +146,10 @@ function PrivacySettings({ st }) {
   useEffect(() => lock.onLockChange(setOpen), []);
   return <>
     <div class="rows">
-      <Row name="Notes passcode" note={st.lock ? 'Set. Locked notes are encrypted on this iPad (AES-256) and need it to open.' : 'Lock any note from its ••• menu. You’ll set a passcode the first time.'}>
+      <Row name="Notes passcode" note={st.lock ? 'Set. Locked notes are encrypted on this device (AES-256) and need it to open.' : 'Lock any note from its ••• menu. You’ll set a passcode the first time.'}>
         {st.lock ? (open ? <button class="btn ghost sm" onClick={() => lock.lockNow()}>Lock now</button> : <button class="btn ghost sm" onClick={() => setSheet('unlock')}>Unlock</button>) : <button class="btn ghost sm" onClick={() => setSheet('create')}>Set passcode</button>}
       </Row>
-      <Row name="Where your data is" note="On this iPad only. Nothing leaves it unless you email, export, share, or ask Claude." />
+      <Row name="Where your data is" note="On this device only. Nothing leaves it unless you email, export, share, or ask Claude." />
       <Row name="Claude" note="Sees only what’s open, only when you ask, and never locked notes." />
       <Row name="Face ID for locked notes" note="Coming with the native app. For now, locked notes use the passcode." />
     </div>
@@ -175,7 +175,7 @@ function ClaudeSettings({ st }) {
           <input id="curl" class="input" type="url" placeholder="https://greenbound-claude.you.workers.dev" defaultValue={st.claudeUrl} onBlur={(e) => setS({ claudeUrl: e.currentTarget.value.trim() })} />
           <button class="btn ghost" disabled={!st.claudeUrl} onClick={test}>Test</button>
         </div>
-        <span class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{state || 'The server holds your API key so it never sits on this iPad. Setup steps are in server/claude-worker.js.'}</span>
+        <span class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{state || 'The server holds your API key so it never sits on this device. Setup steps are in server/claude-worker.js.'}</span>
       </div>
       {[['What Claude sees', 'Only the unit, lesson or note you have open, and only when you ask.'], ['What Claude never sees', 'Student names, grades, or anything in your mail and calendars.'], ['Your work stays yours', 'Nothing changes until you tap Add, and you can undo it.'], ['Works without it', 'Every part of Greenbound works with Claude turned off.']].map(([a, b]) => <Row key={a} name={a} note={b} />)}
     </div>
@@ -213,7 +213,7 @@ function Search({ s, close }) {
     return out.slice(0, 40);
   }, [q, s]);
   return (
-    <div class="scrim" style={{ alignItems: 'flex-start', paddingTop: 96 }} onClick={(e) => e.target === e.currentTarget && close()}>
+    <div class="scrim search-scrim" style={{ alignItems: 'flex-start', paddingTop: 96 }} onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="dialog" role="dialog" aria-label="Search" style={{ width: 600 }} onKeyDown={(e) => e.key === 'Escape' && close()}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 12px 12px 20px', borderBottom: results.length || q ? '1px solid var(--rule)' : 'none' }}>
           <Icon d="search" size={18} />
@@ -338,7 +338,7 @@ function History({ close }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, background: 'var(--card)' }}>
         <Icon d={saveStatus.error ? 'cloudOff' : 'cloudOk'} />
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontWeight: 600 }}>{saveStatus.error ? 'Couldn’t save' : 'Saved on this iPad'}</span>
+          <span style={{ fontWeight: 600 }}>{saveStatus.error ? 'Couldn’t save' : 'Saved on this device'}</span>
           <span class="muted" style={{ fontSize: 13 }}>{saveStatus.error || 'Works offline. Every change saves as you go.'}</span>
         </span>
       </div>

@@ -23,6 +23,11 @@ A lesson-planning app for iPad: notes, a unit mind map, a backward-design (UbD) 
 - **Version history**: every 10 minutes, under the cloud icon.
 - **Export**: everything as Markdown + HTML + attachments in one zip, single notes as Markdown, PDFs via print, and full `.greenbound` backups.
 - **Motion**: views slide in the direction you move through the tabs. Dialogs, menus and popovers spring in. With Reduce Motion (in Greenbound or iPadOS), everything dissolves instead.
+- **Every screen size**:
+  - iPad landscape and desktop: sidebars sit beside the page.
+  - iPad portrait: sidebars slide over the page, and connected apps share one button.
+  - Phones: a tab bar (Home, Notes, Board, Plan, More), Notes shows the list or the note, and dialogs open as sheets from the bottom.
+  - Layout follows the app's own width, so iPad Split View and Slide Over get the right layout too.
 - **Keyboard**: ⌘N new note, ⌘K search, ⌘1–7 views, ⌘Z / ⇧⌘Z undo and redo, ⌘↩ saves a quick capture.
 
 Text recognition (OCR) for photos runs on the iPad with Tesseract, which downloads the first time it's needed, so it needs internet once. iPadOS Live Text also works on any photo: touch and hold the text.

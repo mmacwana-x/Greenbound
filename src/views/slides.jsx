@@ -100,15 +100,15 @@ function Board({ unit }) {
   const [draft, setDraft] = useState({});
   const add = (k) => { const v = (draft[k] || '').trim(); if (!v) return; updUnit((u) => u.board[k].push(v), { undoable: true }); setDraft({ ...draft, [k]: '' }); };
   return (
-    <div style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: '64px 48px', display: 'flex', flexDirection: 'column', gap: 40 }}>
+    <div style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 'var(--pad-y, 64px) var(--pad-x, 48px)', display: 'flex', flexDirection: 'column', gap: 40 }}>
       <h1 style={{ fontSize: 56, fontWeight: 600, letterSpacing: '-0.035em', lineHeight: 1.05, maxWidth: 900 }}>{text(unit.plan.question) || 'Our driving question'}</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }} class="rg">
         {COLS.map(([k, name, c]) => (
           <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: `2px solid ${c}`, paddingTop: 14 }}>
             <h2 style={{ fontSize: 18, fontWeight: 600 }}>{name}</h2>
             {unit.board[k].map((q, i) => (
               <div key={i} class="hand" style={{ position: 'relative', padding: '12px 36px 12px 14px', background: 'var(--card)', borderRadius: 4, fontSize: 24, lineHeight: 1.15, boxShadow: '0 4px 12px rgba(0,0,0,.12)' }}>{q}
-                <button aria-label={'Remove: ' + q} onClick={() => updUnit((u) => { u.board[k].splice(i, 1); }, { undoable: true })} style={{ position: 'absolute', top: 6, right: 6, width: 28, height: 28, border: 'none', background: 'transparent', color: 'var(--muted)' }}>×</button>
+                <button aria-label={'Remove: ' + q} onClick={() => updUnit((u) => { u.board[k].splice(i, 1); }, { undoable: true })} style={{ position: 'absolute', top: 6, right: 6, width: 28, height: 28, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon d="x" size={14} /></button>
               </div>
             ))}
             <form onSubmit={(e) => { e.preventDefault(); add(k); }} style={{ display: 'flex', gap: 6 }}>
