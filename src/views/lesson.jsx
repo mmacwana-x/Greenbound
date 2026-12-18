@@ -1,7 +1,7 @@
 import { ui, updUnit, undo } from '../store.js';
 import { Editable, Field, Icon, toast } from '../ui.jsx';
 import { lessonItems, datesFor, short } from '../util.js';
-import { uid } from '../sample.js';
+import { uid } from '../model.js';
 
 export function LessonView({ s, unit }) {
   const items = lessonItems(unit);

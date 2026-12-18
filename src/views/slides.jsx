@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ui, updUnit } from '../store.js';
 import { Icon } from '../ui.jsx';
 import { lessonItems, text } from '../util.js';
@@ -68,16 +68,26 @@ export function Presenter({ unit, present, setPresent }) {
   const close = () => setPresent(null);
   const deck = present.kind === 'slides' ? slidesFor(unit, present.code) : null;
   const [i, setI] = useState(present.i || 0);
+  const [dir, setDir] = useState(1);
+  const sw = useRef(null);
+  const go = (d) => { if (!deck) return; setDir(d); setI((x) => Math.max(0, Math.min(deck.length - 1, x + d))); };
   useEffect(() => {
-    const k = (e) => { if (e.key === 'Escape') close(); if (deck && (e.key === 'ArrowRight' || e.key === ' ')) setI((x) => Math.min(deck.length - 1, x + 1)); if (deck && e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1)); };
+    const k = (e) => { if (e.key === 'Escape') close(); if (deck && (e.key === 'ArrowRight' || e.key === ' ')) go(1); if (deck && e.key === 'ArrowLeft') go(-1); };
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
   }, [deck?.length]);
   return (
-    <div role="dialog" aria-modal="true" aria-label={deck ? 'Presenting slides' : 'Question board'} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'var(--bg)', color: 'var(--text)' }}>
+    <div role="dialog" aria-modal="true" aria-label={deck ? 'Presenting slides' : 'Question board'} class="fade-in" style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'var(--bg)', color: 'var(--text)' }}>
       {deck ? (
-        <div style={{ position: 'absolute', inset: 0 }} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setI((x) => e.clientX - r.left < r.width / 3 ? Math.max(0, x - 1) : Math.min(deck.length - 1, x + 1)); }}>
-          <Slide sl={deck[i]} scale={1} />
-          <span class="muted" style={{ position: 'absolute', left: 24, bottom: 20, fontSize: 14 }}>{i + 1} / {deck.length}</span>
+        <div class="slide-stage" style={{ '--sd': dir }}
+          onPointerDown={(e) => { sw.current = { x: e.clientX, t: Date.now() }; }}
+          onPointerUp={(e) => {
+            const st = sw.current; sw.current = null; if (!st) return;
+            const dx = e.clientX - st.x;
+            if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+            else { const r = e.currentTarget.getBoundingClientRect(); go(e.clientX - r.left < r.width / 3 ? -1 : 1); }
+          }}>
+          <div class="slide-anim" key={i}><Slide sl={deck[i]} scale={1} /></div>
+          <span class="muted" style={{ position: 'absolute', left: 24, bottom: 20, fontSize: 14 }}>{i + 1} / {deck.length} · swipe or use the arrow keys</span>
         </div>
       ) : <Board unit={unit} />}
       <button class="ib glass" style={{ position: 'absolute', top: 20, right: 20, zIndex: 2 }} aria-label="Stop presenting" onClick={close}><Icon d="x" size={16} /></button>

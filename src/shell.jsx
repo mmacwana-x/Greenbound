@@ -1,34 +1,47 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useStore, ui, update, updUnit, curUnit, undo, redo, saveStatus, settings as setSettings } from './store.js';
+import { useStore, ui, update, updUnit, curUnit, undo, redo, saveStatus } from './store.js';
 import { makeTheme, themeVars } from './theme.js';
 import { Icon, Toast, toast, Field } from './ui.jsx';
-import { STAGES, kindOf, uid } from './sample.js';
+import { STAGES, kindOf, uid } from './model.js';
 import { schedule, short, lessonText, mailto, icsFor, gcalLink, download, lessonItems, datesFor } from './util.js';
 import { contextFor, SUGGEST, askClaude } from './claude.js';
-import { NotesView } from './views/notes.jsx';
-import { MapView } from './views/map.jsx';
+import { NotesView, NotesRail, makeNote } from './views/notes.jsx';
+import { BoardView } from './views/board.jsx';
 import { PlanView } from './views/plan.jsx';
 import { LessonView } from './views/lesson.jsx';
 import { PacingView } from './views/pacing.jsx';
 import { SlidesView, Presenter } from './views/slides.jsx';
+import { HomeView, Splash } from './views/home.jsx';
 import { Modals } from './modals.jsx';
 
-const VIEWS = [['notes', 'Notes', 'notebook'], ['map', 'Map', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
+const VIEWS = [['home', 'Home', 'home'], ['notes', 'Notes', 'notebook'], ['map', 'Board', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
+const UNIT_VIEWS = ['map', 'doc', 'lesson', 'cal', 'slides'];
 const FONTS = { inter: "'Inter Tight', -apple-system, system-ui, sans-serif", atkinson: "'Atkinson Hyperlegible', -apple-system, sans-serif", serif: "ui-serif, 'New York', 'Iowan Old Style', Georgia, serif", mono: "'JetBrains Mono', ui-monospace, monospace" };
 export { FONTS };
 
 export function App() {
   const s = useStore();
   const [sysDark, setSysDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  const [sysMotion, setSysMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [pop, setPop] = useState(null);
-  const [modal, setModal] = useState(null); // { kind, ...opts }
+  const [modal, setModal] = useState(null);
   const [present, setPresent] = useState(null);
-  useEffect(() => { const m = matchMedia('(prefers-color-scheme: dark)'); const f = () => setSysDark(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  const [boot, setBoot] = useState('show'); // show → leaving → done
+  const prevView = useRef(s.ui.view);
+  useEffect(() => {
+    const m = matchMedia('(prefers-color-scheme: dark)'), r = matchMedia('(prefers-reduced-motion: reduce)');
+    const f = () => setSysDark(m.matches), g = () => setSysMotion(r.matches);
+    m.addEventListener('change', f); r.addEventListener('change', g);
+    return () => { m.removeEventListener('change', f); r.removeEventListener('change', g); };
+  }, []);
+  // A short start-up screen, then Home. With Reduce Motion it simply fades.
+  useEffect(() => { const a = setTimeout(() => setBoot('leaving'), 900), b = setTimeout(() => setBoot('done'), 1300); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
   useEffect(() => {
     const k = (e) => {
-      const mod = e.metaKey || e.ctrlKey;
+      const mod = e.metaKey || e.ctrlKey, typing = e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName);
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setModal({ kind: 'search' }); }
-      const typing = e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName);
+      if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); makeNote(); }
+      if (mod && /^[1-7]$/.test(e.key)) { e.preventDefault(); ui({ view: VIEWS[+e.key - 1][0] }); }
       if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     };
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
@@ -39,29 +52,52 @@ export function App() {
   useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.chrome); }, [t.chrome]);
   const unit = curUnit(s);
   const view = s.ui.view;
-  const insp = s.ui.insp;
-  const vars = { ...themeVars(t), '--ui-font': FONTS[st.uiFont] || FONTS.inter, '--doc-font': st.uiFont === 'atkinson' ? FONTS.atkinson : (FONTS[st.docFont] || FONTS.inter), '--zoom': [1, 1.12, 1.25, 1.4][st.scale || 0] };
+  const reduce = st.motion || sysMotion;
+  // Slide direction follows the tab order, like moving through pages.
+  const order = (v) => VIEWS.findIndex((x) => x[0] === v);
+  const dir = order(view) >= order(prevView.current) ? 1 : -1;
+  useEffect(() => { prevView.current = view; }, [view]);
+  const vars = { ...themeVars(t), '--ui-font': FONTS[st.uiFont] || FONTS.inter, '--doc-font': st.uiFont === 'atkinson' ? FONTS.atkinson : (FONTS[st.docFont] || FONTS.inter), '--zoom': [1, 1.12, 1.25, 1.4][st.scale || 0], '--dir': dir };
   const ctx = { s, unit, t, P, dark, setModal, setPop, setPresent };
+  const needsUnit = UNIT_VIEWS.includes(view) && !unit;
+  const showRail = s.ui.rail && view !== 'home';
+  const showInsp = s.ui.insp && view !== 'home' && (unit || view === 'notes');
 
   return (
-    <div class={'app' + (st.lefty ? ' lefty' : '') + (st.motion ? ' reduce-motion' : '')} style={vars}>
+    <div class={'app' + (st.lefty ? ' lefty' : '') + (reduce ? ' reduce-motion' : '')} style={vars}>
       <Header {...ctx} pop={pop} />
       <div class="body">
-        {s.ui.rail && <Rail {...ctx} />}
-        <main class={'main' + (s.ui.rail ? '' : ' flat')} aria-label={VIEWS.find((v) => v[0] === view)?.[1]}>
-          {view === 'notes' && <NotesView {...ctx} />}
-          {view === 'map' && <MapView {...ctx} />}
-          {view === 'doc' && <PlanView {...ctx} />}
-          {view === 'lesson' && <LessonView {...ctx} />}
-          {view === 'cal' && <PacingView {...ctx} />}
-          {view === 'slides' && <SlidesView {...ctx} />}
+        {showRail && <Rail {...ctx} />}
+        <main class={'main' + (showRail ? '' : ' flat')} aria-label={VIEWS.find((v) => v[0] === view)?.[1]}>
+          <div class="view" key={view + (UNIT_VIEWS.includes(view) ? unit?.id : '')}>
+            {view === 'home' && <HomeView {...ctx} />}
+            {view === 'notes' && <NotesView {...ctx} />}
+            {needsUnit && <NoUnit setModal={setModal} />}
+            {!needsUnit && view === 'map' && <BoardView {...ctx} />}
+            {!needsUnit && view === 'doc' && <PlanView {...ctx} />}
+            {!needsUnit && view === 'lesson' && <LessonView {...ctx} />}
+            {!needsUnit && view === 'cal' && <PacingView {...ctx} />}
+            {!needsUnit && view === 'slides' && <SlidesView {...ctx} />}
+          </div>
         </main>
-        {insp && <Inspector {...ctx} />}
+        {showInsp && <Inspector {...ctx} />}
       </div>
       {pop && <Popover {...ctx} pop={pop} />}
       {modal && <Modals {...ctx} modal={modal} />}
       {present && <Presenter {...ctx} present={present} />}
+      {boot !== 'done' && <Splash leaving={boot === 'leaving'} />}
       <Toast />
+    </div>
+  );
+}
+
+function NoUnit({ setModal }) {
+  return (
+    <div class="empty" style={{ position: 'absolute', inset: 0 }}>
+      <Icon d="map" size={32} />
+      <span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text)' }}>No units yet</span>
+      <span>A unit gives you a whiteboard, a backward-design plan, lessons, pacing and slides that stay in sync.</span>
+      <button class="btn" onClick={() => setModal({ kind: 'units' })}>Start a unit</button>
     </div>
   );
 }
@@ -74,47 +110,70 @@ function Header({ s, unit, setModal, setPop, setPresent, pop }) {
   const [, tick] = useState(0);
   useEffect(() => { const h = setInterval(() => tick((x) => x + 1), 1500); return () => clearInterval(h); }, []);
   const apps = [
-    ['sync', saveStatus.error ? 'Couldn’t save. Tap for details' : 'Saved on this iPad', saveStatus.error ? 'cloudOff' : 'cloudOk'],
+    ['sync', saveStatus.error ? 'Couldn’t save. Tap for details' : 'Saved on this iPad. Tap for history', saveStatus.error ? 'cloudOff' : 'cloudOk'],
     ['mail', 'Mail', 'mail'], ['gcal', 'Calendar', 'calCheck'], ['classroom', 'Google Classroom', 'classroom']
   ];
+  const railLabel = view === 'notes' ? 'Notebooks' : 'Unit outline';
   return (
     <header class="header">
       <div class="group" role="group" aria-label="Plan" style={{ flex: 1, flexDirection: lefty ? 'row-reverse' : 'row' }}>
-        <button class="ib" aria-label={lefty ? 'Details panel' : 'Unit outline'} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} onClick={leftToggle}><Icon d="sidebar" /></button>
+        <button class="ib" aria-label={lefty ? 'Details panel' : railLabel} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={leftToggle}><Icon d="sidebar" /></button>
         <div class="capsule">
           <div role="tablist" aria-label="Views" style={{ display: 'flex', gap: 2 }}>
-            {VIEWS.map(([id, name, d]) => (
-              <button key={id} class="cb" role="tab" aria-selected={String(view === id)} aria-label={name} onClick={() => { ui({ view: id }); setPop(null); }}>
-                <Icon d={d} size={18} />{view === id && <span>{name}</span>}
+            {VIEWS.map(([id, name, d], i) => (
+              <button key={id} class="cb" role="tab" aria-selected={String(view === id)} aria-label={name} title={`${name} (⌘${i + 1})`} onClick={() => { ui({ view: id }); setPop(null); }}>
+                <Icon d={d} size={18} />{view === id && <span class="tab-label">{name}</span>}
               </button>
             ))}
           </div>
           <span class="div" aria-hidden="true" />
-          <button class="cb" aria-label="Search notes and plans" onClick={() => setModal({ kind: 'search' })}><Icon d="search" size={18} /></button>
-          {st.claudeOn && <button class="cb" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={() => ui(claudeOpen ? { insp: false } : { insp: true, ins: 'claude' })}><Icon d="sparkle" size={18} /></button>}
+          <button class="cb" aria-label="Search everything (⌘K)" title="Search (⌘K)" onClick={() => setModal({ kind: 'search' })}><Icon d="search" size={18} /></button>
+          {st.claudeOn && <button class="cb" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={() => ui(claudeOpen ? { insp: false } : { insp: true, ins: 'claude', ...(view === 'home' ? { view: 'notes' } : {}) })}><Icon d="sparkle" size={18} /></button>}
         </div>
       </div>
       <div class="group" role="group" aria-label="Connect and share" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
         <div class="capsule">
           {apps.map(([id, label, d]) => (
-            <button key={id} class={'cb ' + (id === 'classroom' ? 'dim' : 'live')} aria-label={label} aria-expanded={String(pop === id)}
+            <button key={id} class={'cb ' + (id === 'classroom' ? 'dim' : 'live')} aria-label={label} title={label} aria-expanded={String(pop === id)}
               onClick={() => id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id)}><Icon d={d} size={18} /></button>
           ))}
           <span class="div" aria-hidden="true" />
-          <button class="cb live" aria-label="Share and export" onClick={() => setModal({ kind: 'share' })}><Icon d="share" size={18} /></button>
+          <button class="cb live" aria-label="Share and export" title="Share and export" onClick={() => setModal({ kind: 'share' })}><Icon d="share" size={18} /></button>
         </div>
-        <button class="present" aria-label="Present the question board" onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
-        <button class="ib" aria-label={lefty ? 'Unit outline' : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} onClick={rightToggle}><Icon d="inspector" /></button>
+        <button class="present" aria-label={unit ? 'Present the question board' : 'Start a unit to present'} disabled={!unit} style={{ opacity: unit ? 1 : 0.35 }} onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
+        <button class="ib" aria-label={lefty ? railLabel : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={rightToggle}><Icon d="inspector" /></button>
       </div>
     </header>
   );
 }
 
-function Rail({ s, unit, setModal }) {
-  const sel = s.ui.sel;
-  const pick = (code, view) => ui(view ? { sel: code, view } : { sel: code, insp: true, ins: 'details' });
+function RailFoot({ s, setModal }) {
   const name = s.settings.name || 'Me';
   const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <div class="foot">
+      <span class="avatar" aria-hidden="true">{initials}</span>
+      <span style={{ flex: 1, fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+      <button class="ib" aria-label="Standards library" onClick={() => setModal({ kind: 'standards' })}><Icon d="book" /></button>
+      <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
+    </div>
+  );
+}
+
+function Rail({ s, unit, setModal }) {
+  if (s.ui.view === 'notes') return <aside class="rail" aria-label="Notebooks"><NotesRail s={s} /><RailFoot s={s} setModal={setModal} /></aside>;
+  if (!unit) return (
+    <aside class="rail" aria-label="Unit outline">
+      <div style={{ flex: 1, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <span style={{ fontWeight: 600 }}>No units yet</span>
+        <span style={{ fontSize: 13, color: 'rgba(244,241,234,.84)', lineHeight: 1.45 }}>Start one to plan with the whiteboard, UbD plan, lessons and pacing.</span>
+        <button class="btn sm" style={{ alignSelf: 'flex-start', background: '#F4F1EA', color: 'var(--cover)' }} onClick={() => setModal({ kind: 'units' })}>Start a unit</button>
+      </div>
+      <RailFoot s={s} setModal={setModal} />
+    </aside>
+  );
+  const sel = s.ui.sel;
+  const pick = (code, view) => ui(view ? { sel: code, view } : { sel: code, insp: true, ins: 'details' });
   return (
     <aside class="rail" aria-label="Unit outline">
       <button class="unit" onClick={() => setModal({ kind: 'units' })} aria-label={`Unit ${unit.num}, ${unit.title}. Switch units`}>
@@ -132,12 +191,7 @@ function Rail({ s, unit, setModal }) {
           </button>
         ))}
       </nav>
-      <div class="foot">
-        <span class="avatar" aria-hidden="true">{initials}</span>
-        <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{name}</span>
-        <button class="ib" aria-label="Standards library" onClick={() => setModal({ kind: 'standards' })}><Icon d="book" /></button>
-        <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
-      </div>
+      <RailFoot s={s} setModal={setModal} />
     </aside>
   );
 }
@@ -155,8 +209,8 @@ function Inspector(props) {
         </div>
         <button class="ib" aria-label="Close details panel" onClick={() => ui({ insp: false })}><Icon d="x" size={16} /></button>
       </div>
-      {tab === 'details' && <Details {...props} />}
-      {tab === 'sources' && <Sources {...props} />}
+      {tab === 'details' && (props.unit ? <Details {...props} /> : <p class="muted" style={{ fontSize: 14 }}>Details are for unit cards and lessons.</p>)}
+      {tab === 'sources' && (props.unit ? <Sources {...props} /> : <p class="muted" style={{ fontSize: 14 }}>Sources belong to a unit. Start one to collect them.</p>)}
       {tab === 'claude' && s.settings.claudeOn && <ClaudePanel {...props} />}
     </aside>
   );
@@ -252,8 +306,8 @@ function ClaudePanel({ s, unit, setModal }) {
   const add = () => {
     const html = '<p><b>Claude draft:</b> ' + esc(ask.q) + '</p>' + ask.a.split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('');
     if (ctx.kind === 'lesson') updUnit((u) => { u.lessons[ctx.code].notes = (u.lessons[ctx.code].notes || '') + html; }, { undoable: true });
-    else if (ctx.kind === 'note') update((x) => { const n = x.notes.find((n) => n.id === x.ui.noteId); n.html += html; }, { undoable: true });
-    else update((x) => { const id = uid(); x.notes.unshift({ id, title: ask.q, tag: unit.course, updated: new Date().toISOString().slice(0, 10), html }); }, { undoable: true });
+    else if (ctx.kind === 'note') update((x) => { const n = x.notes.find((n) => n.id === ctx.id); if (n) n.html += html; }, { undoable: true });
+    else update((x) => { const t = new Date().toISOString(); x.notes.unshift({ id: uid(), title: ask.q, html, notebook: x.notebooks[0].id, pinned: false, locked: null, created: t, updated: t }); }, { undoable: true });
     toast({ lesson: 'Added to the lesson’s notes', note: 'Added to this note', unit: 'Saved to Notes' }[ctx.kind], { label: 'Undo', run: undo });
     setAsk(null);
   };
@@ -264,6 +318,7 @@ function ClaudePanel({ s, unit, setModal }) {
       <button class="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setModal({ kind: 'settings', tab: 'claude' })}>Open Claude settings</button>
     </div>
   );
+  if (ctx.kind === 'none') return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5, paddingTop: 8 }}>Open a note, a lesson or a unit plan, and Claude can help with it.</p>;
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 12, borderRadius: 12, background: 'var(--card)' }}>
@@ -312,25 +367,25 @@ function Popover({ s, unit, pop, setPop, setModal }) {
   const lefty = s.settings.lefty;
   const close = () => setPop(null);
   useEffect(() => { const k = (e) => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
-  const code = /^L\d+$/.test(s.ui.sel) ? s.ui.sel : lessonItems(unit)[0]?.code;
-  const it = unit.items.find((i) => i.code === code);
+  const code = unit ? (/^L\d+$/.test(s.ui.sel) ? s.ui.sel : lessonItems(unit)[0]?.code) : null;
+  const it = unit && unit.items.find((i) => i.code === code);
   const to = s.settings.mentorEmail;
   let title, sub, icon, rows = [], btn, act, note;
   if (pop === 'mail') {
     title = 'Mail'; icon = 'mail'; sub = to ? 'To ' + to : 'Opens your Mail app';
     rows = [
-      [code, `Email lesson ${code?.slice(1)} to your mentor`, 'The lesson plan as text', () => mailto(to, `${unit.course}: ${it?.title}`, lessonText(unit, code))],
-      ['Unit', 'Email the unit overview', 'Goals, evidence and lessons', () => mailto(to, `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))],
-      ['Note', 'Email the open note', s.notes.find((n) => n.id === s.ui.noteId)?.title || 'Your latest note', () => { const n = s.notes.find((x) => x.id === s.ui.noteId) || s.notes[0]; mailto(to, n.title, textOf(n.html)); }]
+      ...(it ? [[code, `Email lesson ${code?.slice(1)} to your mentor`, 'The lesson plan as text', () => mailto(to, `${unit.course}: ${it?.title}`, lessonText(unit, code))],
+      ['Unit', 'Email the unit overview', 'Goals, evidence and lessons', () => mailto(to, `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))]] : []),
+      ...(s.notes.some((n) => !n.locked) ? [['Note', 'Email the open note', (s.notes.find((n) => n.id === s.ui.noteId) || s.notes[0]).title || 'Your latest note', () => { const n = s.notes.find((x) => x.id === s.ui.noteId && !x.locked) || s.notes.find((x) => !x.locked); mailto(to, n.title, textOf(n.html)); }]] : [])
     ];
     btn = 'New email'; act = () => mailto(to, '', '');
     if (!to) note = 'Add your mentor’s email in Settings › Connections to fill it in for you.';
   } else if (pop === 'gcal') {
-    title = 'Calendar'; icon = 'calCheck'; sub = 'Next school days in this unit';
-    const days = schedule(unit).days.filter((d) => d.slot && !d.off).slice(0, 4);
+    title = 'Calendar'; icon = 'calCheck'; sub = unit ? 'Next school days in this unit' : 'No units yet';
+    const days = !unit ? [] : schedule(unit).days.filter((d) => d.slot && !d.off).slice(0, 4);
     rows = days.map((d) => [short(d.date).slice(0, 3), (d.slot.pt ? 'PT' : d.slot.code) + ' · ' + d.slot.title, short(d.date).slice(4) + ' · Add to Google Calendar', () => window.open(gcalLink(unit, d), '_blank')]);
-    btn = 'Add all to a calendar'; act = () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar');
-    note = 'The calendar file adds every lesson day to Apple, Google or Outlook Calendar.';
+    btn = unit ? 'Add all to a calendar' : 'Start a unit'; act = unit ? () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar') : () => { close(); setModal({ kind: 'units' }); };
+    note = unit ? 'The calendar file adds every lesson day to Apple, Google or Outlook Calendar.' : 'Lesson days from Pacing appear here, ready to add to your calendar.';
   } else {
     title = 'Google Classroom'; icon = 'classroom'; sub = 'Coming in a later build';
     note = 'Posting slides and the question board to a class needs Google sign-in, which comes with Drive in the next build. For now, Share › This lesson makes a PDF you can upload.';

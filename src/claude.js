@@ -8,9 +8,10 @@ Reply with the draft only: no preamble, no sign-off. Use short lines or a number
 
 export function contextFor(state, unit) {
   const v = state.ui.view;
-  if (v === 'notes') {
-    const n = state.notes.find((x) => x.id === state.ui.noteId) || state.notes[0];
-    return { label: 'Your note: ' + n.title, kind: 'note', body: `Note "${n.title}" (${n.tag}):\n${text(n.html)}` };
+  if (v === 'notes' || !unit) {
+    const n = state.notes.find((x) => x.id === state.ui.noteId && !x.locked) || state.notes.find((x) => !x.locked);
+    if (!n) return { label: 'No note open', kind: 'none', body: '' };
+    return { label: 'Your note: ' + (n.title || 'Untitled'), kind: 'note', id: n.id, body: `Note "${n.title || 'Untitled'}":\n${text(n.html)}` };
   }
   const code = /^L\d+$/.test(state.ui.sel) ? state.ui.sel : null;
   if ((v === 'lesson' || v === 'slides') && code) {
@@ -23,7 +24,8 @@ export function contextFor(state, unit) {
 
 export const SUGGEST = {
   lesson: ['Check this lesson against its standards', 'Draft an exit ticket', 'Add supports for multilingual learners', 'Fit the agenda into 45 minutes'],
-  note: ['Turn this note into a to-do list', 'Draft a follow-up email to my mentor', 'Which lesson does this note affect?'],
+  note: ['Summarize this note', 'Turn this note into a to-do list', 'Draft a follow-up email from this note', 'Suggest tags for this note'],
+  none: [],
   unit: ['Find gaps between the goals and the evidence', 'Suggest a performance task that matches the transfer goal', 'Draft a hook for lesson 1']
 };
 

@@ -2,31 +2,36 @@
 
 A lesson-planning app for iPad: notes, a unit mind map, a backward-design (UbD) plan, lessons, pacing, slides and a question board in one place. It installs from Safari to the Home Screen and works offline.
 
-## What works in this build
+## What's in beta 0.2
 
-- **Notes**: notes for any course or topic, with highlights, checklists, handwriting style, equations and links.
-- **Map**: drag cards, connect them, and draw with Apple Pencil. With pen tools on, fingers scroll once a Pencil has been used. Also sticky notes, undo and redo, and zoom.
-- **Plan**: the UbD template, in three stages.
-- **Lesson**: an agenda with a running total against your period length, materials, safety, differentiation and notes.
-- **Pacing**: the unit's school days. Tap a day to mark no school and later lessons shift forward. You can also export every lesson day as a calendar file.
-- **Slides**: each deck is built from its lesson. Tap a deck to present it.
-- **Question board**: the play button in the header presents it.
-- **Search**: ⌘K with a keyboard.
-- **Standards library**: PA STEELS, NGSS life science, practices and crosscutting concepts.
-- **Settings**:
-  - Appearance and four palettes
-  - Fonts
-  - Accessibility: text size, contrast, left-handed layout, reduce motion, readable font
-  - Frameworks, including the UbD label switch
-  - Connections, Account and Claude
-- **Saving**: everything saves on the iPad as you go, with earlier versions in Saving and history (the cloud icon). Backups are `.greenbound` files.
-- **Mail and calendar**: lessons and units open as emails in Mail. Calendar files work with Apple, Google and Outlook.
+- **Home**: a short start-up screen, then a dashboard.
+  - Quick capture with text, a photo or scan, a sketch, a recording or dictation.
+  - Up next (lesson days across units), To do (open checklist items from every note), pinned and recent notes, units.
+  - Ask Claude about your notes.
+- **Notes**:
+  - Notebooks, #tags, pins, and templates (meeting notes, lesson reflection, observation, daily journal, project brief, or your own).
+  - Markdown shortcuts as you type: `#` heading, `-` list, `[]` checklist, `>` quote, ```` ``` ```` code, `**bold**`, `==highlight==`, `` `code` ``.
+  - Tables, links to other notes with `[[Title]]` and a Linked from list, attachments (photos, camera scans, PDFs and files, audio recordings, Pencil sketches), dictation.
+  - Note locking: AES-256, with a passcode-derived key that never leaves memory.
+- **Board**: an infinite whiteboard.
+  - Pan with a finger, pinch or ⌘-scroll to zoom, Fit.
+  - Apple Pencil ink with palm rejection, sticky notes, cards, photos on the board.
+  - Lasso select, then move, duplicate or delete; tap a stroke to select it. Undo and redo.
+- **Plan, Lesson, Pacing, Slides**, as in 0.1. Slides now swipe.
+- **Search** (⌘K): titles, text, words inside photos and scans, stickies, lessons, and #tags.
+- **Recently deleted**: notes, notebooks and units wait 30 days and can be restored.
+- **Version history**: every 10 minutes, under the cloud icon.
+- **Export**: everything as Markdown + HTML + attachments in one zip, single notes as Markdown, PDFs via print, and full `.greenbound` backups.
+- **Motion**: views slide in the direction you move through the tabs. Dialogs, menus and popovers spring in. With Reduce Motion (in Greenbound or iPadOS), everything dissolves instead.
+- **Keyboard**: ⌘N new note, ⌘K search, ⌘1–7 views, ⌘Z / ⇧⌘Z undo and redo, ⌘↩ saves a quick capture.
 
-## Coming next
+Text recognition (OCR) for photos runs on the iPad with Tesseract, which downloads the first time it's needed, so it needs internet once. iPadOS Live Text also works on any photo: touch and hold the text.
 
-- Google Drive and OneDrive sync, which needs a Google Cloud project and a Microsoft app registration.
-- Word and PowerPoint export, and view-only links.
-- Google Classroom, Canvas, Schoology and Zotero.
+## Needs a server or the native app (planned)
+
+- Cross-device sync, real-time co-editing, view-only links, 2FA, and end-to-end encrypted sync: these need a sync service. Google Drive sync is next.
+- Home Screen and Lock Screen widgets, and Face ID for locked notes, need the native app.
+- Recognizing handwriting in ink.
 
 ## Run it on a computer
 

@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { ui, update, updUnit, settings as setS, getVersions, restoreVersion, replaceAll, undo, saveStatus } from './store.js';
+import { ui, update, updUnit, settings as setS, getVersions, restoreVersion, replaceAll, undo, saveStatus, trash } from './store.js';
 import { Dialog, Icon, Switch, Field, toast } from './ui.jsx';
+import { exportAll } from './export.js';
+import { plain, tagsOf, blankUnit, UNIT_TEMPLATES } from './model.js';
+import { PasscodeSheet, makeNote } from './views/notes.jsx';
+import * as lock from './lock.js';
 import { PALETTES } from './theme.js';
-import { uid, kindOf, STAGES } from './sample.js';
+import { uid, kindOf, STAGES } from './model.js';
 import { text, download, icsFor, mailto, lessonText, lessonItems } from './util.js';
 import { unitText, FONTS } from './shell.jsx';
 
@@ -20,7 +24,7 @@ export function Modals(props) {
 }
 
 /* ---------- Settings ---------- */
-const TABS = [['appearance', 'Appearance', 'appearance'], ['color', 'Color', 'palette'], ['fonts', 'Fonts', 'textformat'], ['access', 'Accessibility', 'access'], ['frameworks', 'Frameworks', 'book'], ['connect', 'Connections', 'plug'], ['account', 'Account', 'person'], ['claude', 'Claude', 'sparkle']];
+const TABS = [['appearance', 'Appearance', 'appearance'], ['color', 'Color', 'palette'], ['fonts', 'Fonts', 'textformat'], ['access', 'Accessibility', 'access'], ['frameworks', 'Frameworks', 'book'], ['connect', 'Connections', 'plug'], ['privacy', 'Privacy', 'lock'], ['account', 'Account', 'person'], ['claude', 'Claude', 'sparkle']];
 const Row = ({ name, note, children }) => (
   <div class="rowline" style={{ minHeight: 68 }}>
     <span class="grow"><span style={{ fontWeight: 600 }}>{name}</span>{note && <span class="note">{note}</span>}</span>{children}
@@ -122,7 +126,9 @@ function Settings({ s, modal, close }) {
               </div>
               <Row name="Where your work lives" note="Everything saves on this iPad, even offline. Back up from Share › Unit backup until Drive sync arrives." />
               <Row name="Storage" note={persistNote()} />
+              <Row name="Recently deleted" note="Deleted notes, notebooks and units stay for 30 days."><button class="btn ghost sm" onClick={() => { ui({ view: 'notes', notesFilter: 'trash' }); close(); }}>Open</button></Row>
             </div>}
+            {tab === 'privacy' && <PrivacySettings st={st} />}
             {tab === 'claude' && <ClaudeSettings st={st} />}
           </div>
         </div>
@@ -133,6 +139,25 @@ function Settings({ s, modal, close }) {
 let persisted = null;
 navigator.storage?.persisted?.().then((v) => { persisted = v; });
 const persistNote = () => persisted ? 'Protected: iPadOS won’t clear Greenbound’s storage to free space.' : 'Add Greenbound to your Home Screen so iPadOS keeps its storage.';
+
+function PrivacySettings({ st }) {
+  const [sheet, setSheet] = useState(null);
+  const [open, setOpen] = useState(lock.isUnlocked());
+  useEffect(() => lock.onLockChange(setOpen), []);
+  return <>
+    <div class="rows">
+      <Row name="Notes passcode" note={st.lock ? 'Set. Locked notes are encrypted on this iPad (AES-256) and need it to open.' : 'Lock any note from its ••• menu. You’ll set a passcode the first time.'}>
+        {st.lock ? (open ? <button class="btn ghost sm" onClick={() => lock.lockNow()}>Lock now</button> : <button class="btn ghost sm" onClick={() => setSheet('unlock')}>Unlock</button>) : <button class="btn ghost sm" onClick={() => setSheet('create')}>Set passcode</button>}
+      </Row>
+      <Row name="Where your data is" note="On this iPad only. Nothing leaves it unless you email, export, share, or ask Claude." />
+      <Row name="Claude" note="Sees only what’s open, only when you ask, and never locked notes." />
+      <Row name="Face ID for locked notes" note="Coming with the native app. For now, locked notes use the passcode." />
+    </div>
+    <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>If you forget the passcode, locked notes can’t be recovered. Greenbound can’t reset it, because the passcode itself is never stored.</p>
+    {sheet === 'create' && <PasscodeSheet mode="create" onClose={() => setSheet(null)} onDone={(rec) => { setS({ lock: rec }); setSheet(null); toast('Passcode set'); }} />}
+    {sheet === 'unlock' && <PasscodeSheet mode="unlock" record={st.lock} onClose={() => setSheet(null)} onDone={() => setSheet(null)} />}
+  </>;
+}
 
 function ClaudeSettings({ st }) {
   const [state, setState] = useState(null);
@@ -162,32 +187,48 @@ function Search({ s, close }) {
   const [q, setQ] = useState('');
   const ref = useRef(); useEffect(() => ref.current?.focus(), []);
   const results = useMemo(() => {
-    const needle = q.trim().toLowerCase(); if (!needle) return [];
+    const raw = q.trim().toLowerCase(); if (!raw) return [];
+    const tag = raw.startsWith('#') ? raw.slice(1) : null;
     const out = [];
-    const hit = (str) => (str || '').toLowerCase().includes(needle);
-    for (const n of s.notes) if (hit(n.title) || hit(text(n.html))) out.push(['notebook', n.title || 'Untitled note', 'Note · ' + n.tag, () => ui({ view: 'notes', noteId: n.id })]);
-    for (const u of s.units) {
-      for (const it of u.items) if (hit(it.title) || hit(it.std) || hit(it.note)) out.push([it.stage === 3 ? 'clock' : 'map', it.title, `${u.title} · ${kindOf(it.code)}`, () => ui({ unitId: u.id, sel: it.code, ...(it.stage === 3 ? { view: 'lesson' } : { view: 'map', insp: true, ins: 'details' }) })]);
-      for (const [code, L] of Object.entries(u.lessons)) if (L.agenda.some((a) => hit(a.what) || hit(a.name)) || hit(text(L.notes))) out.push(['clock', (u.items.find((i) => i.code === code) || {}).title || code, `${u.title} · inside the lesson`, () => ui({ unitId: u.id, sel: code, view: 'lesson' })]);
-      if (Object.values(u.plan).some((v) => hit(text(v)))) out.push(['doc', u.title + ' plan', `Unit ${u.num} · ${u.course}`, () => ui({ unitId: u.id, view: 'doc' })]);
+    const hit = (str) => (str || '').toLowerCase().includes(raw);
+    const ocr = (html) => ((html || '').match(/f-[a-z0-9]{6,10}/g) || []).map((id) => s.ocr?.[id] || '').join(' ');
+    for (const n of s.notes) {
+      const book = s.notebooks.find((b) => b.id === n.notebook)?.name || 'Notes';
+      if (tag) { if (!n.locked && tagsOf(n.html).some((t) => t.startsWith(tag))) out.push(['tag', n.title || 'Untitled', 'Note · ' + book, () => ui({ view: 'notes', noteId: n.id, notesFilter: 'all' })]); continue; }
+      const body = n.locked ? '' : plain(n.html);
+      const inPhoto = !n.locked && hit(ocr(n.html));
+      if (hit(n.title) || hit(body) || inPhoto) {
+        const at = body.toLowerCase().indexOf(raw);
+        const snip = at >= 0 ? '…' + body.slice(Math.max(0, at - 30), at + 50).replace(/\n/g, ' ') + '…' : inPhoto ? 'Found in a photo or scan' : book;
+        out.push([n.locked ? 'lock' : 'notebook', n.title || 'Untitled', snip, () => ui({ view: 'notes', noteId: n.id, notesFilter: 'all' })]);
+      }
     }
-    return out.slice(0, 30);
+    if (!tag) for (const b of s.notebooks) if (hit(b.name)) out.push(['folder', b.name, 'Notebook', () => ui({ view: 'notes', notesFilter: 'nb:' + b.id })]);
+    if (!tag) for (const u of s.units) {
+      for (const it of u.items) if (hit(it.title) || hit(it.std) || hit(it.note)) out.push([it.stage === 3 ? 'clock' : 'map', it.title, `${u.title} · ${kindOf(it.code)}`, () => ui({ unitId: u.id, sel: it.code, ...(it.stage === 3 ? { view: 'lesson' } : { view: 'map', insp: true, ins: 'details' }) })]);
+      for (const [code, L] of Object.entries(u.lessons)) if (L.agenda.some((a) => hit(a.what) || hit(a.name)) || hit(plain(L.notes))) out.push(['clock', (u.items.find((i) => i.code === code) || {}).title || code, `${u.title} · inside the lesson`, () => ui({ unitId: u.id, sel: code, view: 'lesson' })]);
+      if (Object.values(u.plan).some((v) => hit(plain(v)))) out.push(['doc', u.title + ' plan', `Unit ${u.num} · ${u.course}`, () => ui({ unitId: u.id, view: 'doc' })]);
+      if (u.stickies.some((x) => hit(x.text))) out.push(['sticky', 'Sticky note on ' + u.title, 'Board', () => ui({ unitId: u.id, view: 'map' })]);
+    }
+    return out.slice(0, 40);
   }, [q, s]);
   return (
     <div class="scrim" style={{ alignItems: 'flex-start', paddingTop: 96 }} onClick={(e) => e.target === e.currentTarget && close()}>
-      <div class="dialog" role="dialog" aria-label="Search" style={{ width: 560 }} onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <div class="dialog" role="dialog" aria-label="Search" style={{ width: 600 }} onKeyDown={(e) => e.key === 'Escape' && close()}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 12px 12px 20px', borderBottom: results.length || q ? '1px solid var(--rule)' : 'none' }}>
           <Icon d="search" size={18} />
-          <input ref={ref} value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Search notes, cards, lessons and plans" aria-label="Search" style={{ flex: 1, border: 'none', background: 'transparent', outline: 'none', fontSize: 18, height: 44 }} />
+          <input ref={ref} value={q} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) { results[0][3](); close(); } }} placeholder="Search notes, photos, boards, lessons, or #tags" aria-label="Search" style={{ flex: 1, border: 'none', background: 'transparent', outline: 'none', fontSize: 18, height: 44 }} />
           <button class="ib sm" style={{ background: 'var(--card)' }} aria-label="Close search" onClick={close}><Icon d="x" size={14} /></button>
         </div>
-        <div style={{ overflow: 'auto', maxHeight: 420 }}>
+        <div style={{ overflow: 'auto', maxHeight: 440 }}>
           {results.map(([d, a, b, go], i) => (
-            <button key={i} onClick={() => { go(); close(); }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, minHeight: 52, padding: '8px 20px', border: 'none', background: 'transparent', textAlign: 'left' }}>
-              <span class="muted"><Icon d={d} size={18} /></span><span style={{ flex: 1 }}>{a}</span><span class="muted" style={{ fontSize: 13 }}>{b}</span>
+            <button key={i} onClick={() => { go(); close(); }} class="search-row">
+              <span class="muted"><Icon d={d} size={18} /></span>
+              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontWeight: 500 }}>{a}</span><span class="muted" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b}</span></span>
             </button>
           ))}
-          {q && !results.length && <p class="muted" style={{ padding: 20, fontSize: 14 }}>Nothing matches “{q}”.</p>}
+          {q && !results.length && <p class="muted" style={{ padding: 20, fontSize: 14 }}>Nothing matches “{q}”. Locked notes are searched by title only.</p>}
+          {!q && <p class="muted" style={{ padding: '4px 20px 16px', fontSize: 13 }}>Searches titles, text, words inside photos and scans, sticky notes and lessons. Start with # to find a tag.</p>}
         </div>
       </div>
     </div>
@@ -196,11 +237,13 @@ function Search({ s, close }) {
 
 /* ---------- Share and export ---------- */
 function Share({ s, unit, close }) {
-  const code = /^L\d+$/.test(s.ui.sel) ? s.ui.sel : lessonItems(unit)[0]?.code;
-  const lessonTitle = unit.items.find((i) => i.code === code)?.title;
+  const code = unit ? (/^L\d+$/.test(s.ui.sel) ? s.ui.sel : lessonItems(unit)[0]?.code) : null;
+  const lessonTitle = unit?.items.find((i) => i.code === code)?.title;
   const fileRef = useRef();
-  const print = (view, sel) => { ui(sel ? { view, sel } : { view }); close(); setTimeout(() => window.print(), 350); };
-  const backup = () => download(`${unit.title}.greenbound`, JSON.stringify({ greenbound: 1, exported: new Date().toISOString(), units: s.units, notes: s.notes, settings: { ...s.settings, claudeUrl: '' } }, null, 1), 'application/json');
+  const [busy, setBusy] = useState(false);
+  const print = (view, sel) => { ui(sel ? { view, sel } : { view }); close(); setTimeout(() => window.print(), 450); };
+  const backup = () => download(`Greenbound backup ${new Date().toISOString().slice(0, 10)}.greenbound`, JSON.stringify({ greenbound: 2, v: 2, exported: new Date().toISOString(), units: s.units, notes: s.notes, notebooks: s.notebooks, templates: s.templates, settings: { ...s.settings, claudeUrl: '', lock: null } }), 'application/json');
+  const everything = async () => { setBusy(true); try { download(`Greenbound export ${new Date().toISOString().slice(0, 10)}.zip`, await exportAll(s), 'application/zip'); } finally { setBusy(false); } };
   const restore = async (file) => {
     try {
       const data = JSON.parse(await file.text());
@@ -209,21 +252,23 @@ function Share({ s, unit, close }) {
     } catch { toast('That file isn’t a Greenbound backup.'); }
   };
   const rows = [
-    ['doc', 'Unit plan', 'PDF', 'Opens the print sheet. Choose Save to Files, or share the PDF.', () => print('doc')],
-    ['clock', 'This lesson', 'PDF', lessonTitle, () => print('lesson', code)],
-    ['calCheck', 'Lesson days', 'Calendar file', 'Adds every lesson day to Apple, Google or Outlook Calendar', () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar')],
-    ['mail', 'Email this lesson', 'Mail', s.settings.mentorEmail ? 'To ' + s.settings.mentorEmail : 'Opens a new email', () => mailto(s.settings.mentorEmail, `${unit.course}: ${lessonTitle}`, lessonText(unit, code))],
-    ['mail', 'Email the unit overview', 'Mail', 'Goals, evidence and lesson dates', () => mailto(s.settings.mentorEmail, `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))],
-    ['download', 'Whole unit backup', '.greenbound file', 'Everything, including notes. Save it to iCloud Drive or Google Drive.', backup]
+    ['download', 'Everything, as open files', busy ? 'Packing…' : 'Zip', 'Every note as Markdown and HTML, with photos, PDFs and recordings. Opens in any notes app.', everything],
+    ['history', 'Full backup', '.greenbound', 'Notes, notebooks, units and templates, to restore here later. Save it to iCloud Drive or Google Drive.', backup],
+    ...(unit ? [
+      ['doc', 'Unit plan', 'PDF', 'Opens the print sheet. Choose Save to Files, or share the PDF.', () => print('doc')],
+      ...(code ? [['clock', 'This lesson', 'PDF', lessonTitle, () => print('lesson', code)], ['mail', 'Email this lesson', 'Mail', s.settings.mentorEmail ? 'To ' + s.settings.mentorEmail : 'Opens a new email', () => mailto(s.settings.mentorEmail, `${unit.course}: ${lessonTitle}`, lessonText(unit, code))]] : []),
+      ['calCheck', 'Lesson days', 'Calendar file', 'Adds every lesson day to Apple, Google or Outlook Calendar', () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar')],
+      ['mail', 'Email the unit overview', 'Mail', 'Goals, evidence and lesson dates', () => mailto(s.settings.mentorEmail, `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))]
+    ] : [])
   ];
   return (
-    <Dialog title="Share and export" onClose={close} width={560}>
+    <Dialog title="Share and export" onClose={close} width={600}>
       <div class="rows">
         {rows.map(([d, a, fmt, note, go]) => (
           <div class="rowline" key={a}>
             <span class="muted"><Icon d={d} size={20} /></span>
             <span class="grow"><span style={{ fontWeight: 600 }}>{a}</span><span class="note">{note}</span></span>
-            <button class="btn ghost sm" onClick={go}>{fmt}</button>
+            <button class="btn ghost sm" disabled={busy && fmt === 'Packing…'} onClick={go}>{fmt}</button>
           </div>
         ))}
         <div class="rowline">
@@ -233,7 +278,7 @@ function Share({ s, unit, close }) {
           <button class="btn ghost sm" onClick={() => fileRef.current.click()}>Choose file</button>
         </div>
       </div>
-      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Word and PowerPoint export and view-only links come with Drive sync.</p>
+      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Single notes share from their ••• menu. View-only links, live co-editing, and Word and PowerPoint export need sync, which comes with Drive.</p>
     </Dialog>
   );
 }
@@ -248,9 +293,9 @@ const LIB = {
 function Standards({ s, unit, modal, close }) {
   const [tab, setTab] = useState(s.settings.fw.steels ? 'steels' : 'ngss');
   const [q, setQ] = useState('');
-  const target = unit.items.find((i) => i.id === (modal.target || s.ui.sel));
+  const target = unit?.items.find((i) => i.id === (modal.target || s.ui.sel));
   const apply = (k, v) => {
-    if (!target) { toast('Select a card on the map first, then add a standard.'); return; }
+    if (!target) { toast(unit ? 'Select a card on the board first, then add a standard.' : 'Start a unit to attach standards to its cards.'); return; }
     updUnit((u) => { u.items.find((i) => i.id === target.id)[k] = v; }, { undoable: true });
     toast(`Added to “${target.title}”`, { label: 'Undo', run: undo });
   };
@@ -260,7 +305,7 @@ function Standards({ s, unit, modal, close }) {
   const valueOf = (a, b) => tab === 'steels' ? `STEELS ${a} · ${b.split(':')[0]}` : tab === 'ngss' ? `${a} · ${b}` : a;
   return (
     <Dialog title="Standards" onClose={close} width={640}>
-      <p class="muted" style={{ fontSize: 13 }}>{target ? <>Adding to <b style={{ color: 'var(--text)' }}>{target.title}</b></> : 'Browse, or select a card on the map to add to it.'}</p>
+      <p class="muted" style={{ fontSize: 13 }}>{target ? <>Adding to <b style={{ color: 'var(--text)' }}>{target.title}</b></> : 'Browse, or select a card on the board to add to it.'}</p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <div class="seg" role="tablist" aria-label="Library">
           {[['steels', 'PA STEELS'], ['ngss', 'NGSS'], ['sep', 'Practices'], ['ccc', 'Crosscutting']].map(([k, n]) => <button key={k} role="tab" aria-selected={String(tab === k)} onClick={() => setTab(k)}>{n}</button>)}
@@ -312,49 +357,39 @@ function History({ close }) {
 }
 
 /* ---------- Units ---------- */
-const TEMPLATES = [
-  ['storyline', 'Science storyline', 'A phenomenon, a question board and backward design'],
-  ['5e', '5E inquiry', 'Engage, explore, explain, elaborate, evaluate'],
-  ['design', 'Engineering design', 'Define, develop, test, optimize'],
-  ['ubd', 'Backward design, any subject', 'Goals, evidence and lessons, without the science tools']
-];
-function blankUnit(kind, num, course) {
-  const card = (code, stage, x, y, w, title) => ({ id: code, code, stage, x, y, w, title, std: '', sep: '', dci: '', ccc: '', align: '', note: '' });
-  const lessonsBy = { storyline: ['Anchor phenomenon', 'Investigate', 'Make sense', 'Apply'], '5e': ['Engage', 'Explore', 'Explain', 'Elaborate', 'Evaluate'], design: ['Define the problem', 'Develop ideas', 'Build and test', 'Optimize'], ubd: ['Lesson 1', 'Lesson 2', 'Lesson 3'] }[kind];
-  const items = [card('G1', 1, 0, 56, 196, 'Goal'), card('Q1', 1, 212, 56, 216, kind === 'ubd' ? 'Essential question' : 'Driving question'), card('U1', 1, 444, 56, 196, 'Understanding'), card('PT', 2, 212, 324, 216, 'Performance task')];
-  const lessons = {};
-  lessonsBy.forEach((t, i) => { const code = 'L' + (i + 1); items.push(card(code, 3, i * 130, 488, 120, t)); lessons[code] = { days: 1, agenda: [], main: 0, materials: [], safety: [], udl: { engagement: '', representation: '', expression: '' }, notes: '' }; });
-  const start = new Date(); start.setDate(start.getDate() + ((8 - start.getDay()) % 7 || 7));
-  return { id: uid(), num, title: 'New unit', course, start: start.toISOString().slice(0, 10), weeks: 2, noSchool: [], ptDays: 2, items, links: [['G1', 'Q1'], ['Q1', 'U1'], ['Q1', 'PT']], ink: [], stickies: [], sources: [], plan: { goal: '', transfer: '', understanding: '', question: '', knowledge: '', skills: '', criteria: '', task: '', other: '' }, lessons, board: { ideas: [], questions: [], figured: [] } };
-}
 function Units({ s, unit, close }) {
-  const [course, setCourse] = useState(unit.course);
+  const [course, setCourse] = useState(unit?.course || '');
+  const [title, setTitle] = useState('');
   const make = (kind) => {
-    const num = Math.max(0, ...s.units.filter((u) => u.course === course).map((u) => u.num)) + 1;
-    const nu = blankUnit(kind, num, course);
-    update((x) => { x.units.push(nu); x.ui.unitId = nu.id; x.ui.view = 'doc'; x.ui.sel = 'L1'; }, { undoable: true });
-    close(); toast('New unit made', { label: 'Undo', run: undo });
+    const c = course.trim() || 'My course';
+    const num = Math.max(0, ...s.units.filter((u) => u.course === c).map((u) => u.num)) + 1;
+    const nu = blankUnit(kind, num, c, title.trim() || undefined);
+    update((x) => { x.units.push(nu); x.ui.unitId = nu.id; x.ui.view = 'map'; x.ui.sel = null; }, { undoable: true });
+    close(); toast('Unit ready. Start on the board or in the plan.', { label: 'Undo', run: undo });
   };
   const dup = (u) => { const c = structuredClone(u); c.id = uid(); c.title = u.title + ' copy'; update((x) => { x.units.push(c); x.ui.unitId = c.id; }, { undoable: true }); toast('Unit duplicated', { label: 'Undo', run: undo }); };
-  const del = (u) => { if (s.units.length < 2) return; update((x) => { x.units = x.units.filter((y) => y.id !== u.id); x.ui.unitId = x.units[0].id; }, { undoable: true }); toast('Unit deleted', { label: 'Undo', run: undo }); };
+  const del = (u) => { update((x) => { trash(x, 'unit', x.units.find((y) => y.id === u.id)); x.units = x.units.filter((y) => y.id !== u.id); x.ui.unitId = x.units[0]?.id || null; }, { undoable: true }); toast('Unit moved to Recently deleted', { label: 'Undo', run: undo }); };
   return (
-    <Dialog title="Units" onClose={close} width={640}>
-      <div class="rows">
+    <Dialog title="Units" onClose={close} width={660}>
+      {s.units.length > 0 && <div class="rows">
         {s.units.map((u) => (
           <div class="rowline" key={u.id}>
-            <button class="grow" style={{ border: 'none', background: 'transparent', textAlign: 'left', padding: '8px 0' }} onClick={() => { ui({ unitId: u.id }); close(); }}>
-              <span style={{ fontWeight: 600 }}>{u.num} · {u.title}</span><span class="note">{u.course}{u.id === unit.id ? ' · open now' : ''}</span>
+            <button class="grow" style={{ border: 'none', background: 'transparent', textAlign: 'left', padding: '8px 0' }} onClick={() => { ui({ unitId: u.id, ...(['home', 'notes'].includes(s.ui.view) ? { view: 'map' } : {}) }); close(); }}>
+              <span style={{ fontWeight: 600 }}>{u.num} · {u.title}</span><span class="note">{u.course}{u.id === unit?.id ? ' · open now' : ''}</span>
             </button>
             <button class="ib sm" aria-label={'Duplicate ' + u.title} onClick={() => dup(u)}><Icon d="duplicate" size={16} /></button>
-            {s.units.length > 1 && <button class="ib sm" aria-label={'Delete ' + u.title} onClick={() => del(u)}><Icon d="x" size={14} /></button>}
+            <button class="ib sm" aria-label={'Delete ' + u.title} onClick={() => del(u)}><Icon d="trash" size={16} /></button>
           </div>
         ))}
-      </div>
+      </div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span class="label">Start a new unit</span>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>Course <input class="input" value={course} onInput={(e) => setCourse(e.currentTarget.value)} aria-label="Course for the new unit" /></label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          {TEMPLATES.map(([k, n, d]) => <button key={k} onClick={() => make(k)} style={{ padding: 14, borderRadius: 12, border: '1px solid var(--rule)', background: 'var(--card)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontWeight: 600 }}>{n}</span><span class="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>{d}</span></button>)}
+          <input class="input" placeholder="Course, like Biochemistry 9" aria-label="Course" value={course} onInput={(e) => setCourse(e.currentTarget.value)} />
+          <input class="input" placeholder="Unit title" aria-label="Unit title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          {UNIT_TEMPLATES.map(([k, n, d]) => <button key={k} class="tpl" onClick={() => make(k)}><span style={{ fontWeight: 600 }}>{n}</span><span class="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>{d}</span></button>)}
         </div>
       </div>
     </Dialog>
