@@ -1,11 +1,12 @@
 // Home: the first thing you see. Capture a thought, see what's next, pick up where you left off.
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { ui, update, getState } from '../store.js';
-import { Icon, toast, esc } from '../ui.jsx';
+import { Icon, toast, esc, useHold, openContext } from '../ui.jsx';
+import { update as upd2, undo as undo2, trash as trash2 } from '../store.js';
 import { plain, uid } from '../model.js';
 import { schedule, short } from '../util.js';
 import { eventIndex, isoOf } from '../ical.js';
-import { makeNote } from './notes.jsx';
+import { makeNote, noteMenu } from './notes.jsx';
 import { pickFile, attach, RecordSheet, DictateSheet, SketchSheet } from '../capture.jsx';
 import { askClaude } from '../claude.js';
 
@@ -38,8 +39,13 @@ function upNext(s) {
     // A multi-day event shows once, on its first day in view.
     (idx.get(iso) || []).forEach((e) => { const k = e.cal + e.title + e.date; if (seen.has(k)) return; seen.add(k); out.push({ key: k, date: day, sortKey: iso + ' ' + (e.time || '01'), e }); });
   }
-  return out.sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(0, 6);
+  return out.sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(0, 5);
 }
+const dayLabel = (d) => {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - t) / 864e5);
+  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+};
 const clock = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 function relevantNotes(s, q) {
   const words = q.toLowerCase().match(/[a-z0-9]{3,}/g) || [];
@@ -58,7 +64,6 @@ export function HomeView({ s, setModal }) {
   const next = useMemo(() => upNext(s), [s.units]);
   const pinned = s.notes.filter((n) => n.pinned).slice(0, 6);
   const recent = [...s.notes].filter((n) => !n.pinned).sort((a, b) => (b.updated > a.updated ? 1 : -1)).slice(0, 6 - Math.min(pinned.length, 3));
-  const fresh = !s.notes.length && !s.units.length;
 
   const capture = (extraHtml = '') => {
     const text = draft.trim();
@@ -83,112 +88,97 @@ export function HomeView({ s, setModal }) {
     catch (err) { setAsk({ q: question, status: 'error', notes, err: err.message === 'no-server' ? 'Add your Claude server in Settings › Claude first.' : err.message === 'Failed to fetch' ? 'Couldn’t reach your Claude server. Check your connection.' : err.message }); }
   };
 
+  // Group what's coming by day, like the Calendar widget.
+  const groups = [];
+  for (const it of next) { const lab = dayLabel(it.date); const g = groups[groups.length - 1]; if (g && g.lab === lab) g.items.push(it); else groups.push({ lab, items: [it] }); }
+  const cards = [...pinned, ...recent].slice(0, 6);
+
   return (
     <div class="scroll">
       <div class="home">
         <header class="home-head">
-          <span class="muted" style={{ fontSize: 15, fontWeight: 500 }}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+          <span class="home-date">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
           <h1 class="h1 display">{greet()}{name ? `, ${name}` : ''}</h1>
         </header>
 
         <section class="capture" aria-label="Quick capture">
-          <textarea ref={ta} rows={2} placeholder="Capture a thought…" title="⌘ Return saves" aria-label="Quick note" value={draft}
+          <textarea ref={ta} rows={1} placeholder="Capture a thought" title="⌘ Return saves" aria-label="Quick note" value={draft}
             onInput={(e) => { setDraft(e.currentTarget.value); e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = Math.min(220, e.currentTarget.scrollHeight) + 'px'; }}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); capture(); } }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div class="capture-tools">
             <button class="ib" aria-label="Photo or scan" onClick={async () => { const f = await pickFile('image/*', 'environment'); if (f) capture(await attach(f, 'Scan')); }}><Icon d="camera" size={20} /></button>
             <button class="ib" aria-label="Sketch" onClick={() => setSheet('sketch')}><Icon d="pen" size={20} /></button>
             <button class="ib" aria-label="Record audio" onClick={() => setSheet('record')}><Icon d="waveform" size={20} /></button>
             <button class="ib" aria-label="Dictate" onClick={() => setSheet('dictate')}><Icon d="mic" size={20} /></button>
-            <span style={{ flex: 1 }} />
-            <button class="btn" disabled={!draft.trim()} onClick={() => capture()}>Save</button>
+            {draft.trim() && <button class="btn sm pop-in" style={{ marginLeft: 'auto' }} onClick={() => capture()}>Save</button>}
           </div>
         </section>
 
-        {fresh && (
-          <section class="welcome" aria-label="Getting started">
-            <h2 class="h2">Welcome to Greenbound</h2>
-            <div class="steps">
-              <button onClick={() => makeNote()}><Icon d="compose" size={22} /><b>Write a note</b><span>Headings, checklists and links as you type.</span></button>
-              <button onClick={() => setModal({ kind: 'units' })}><Icon d="map" size={22} /><b>Start a unit</b><span>Board, plan, lessons, pacing and slides.</span></button>
-              <button onClick={() => setModal({ kind: 'settings' })}><Icon d="palette" size={22} /><b>Make it yours</b><span>Palette, fonts, standards and Claude.</span></button>
-            </div>
-          </section>
-        )}
-
         <div class="home-grid">
-          <section class="panel" aria-labelledby="h-next">
-            <div style={{ display: 'flex', alignItems: 'baseline' }}><h2 id="h-next" class="h2" style={{ flex: 1 }}>Up next</h2><button class="linkish" onClick={() => setModal({ kind: 'calendars' })}>{s.calendars.length ? 'Calendars' : 'Import a calendar'}</button></div>
-            {next.length ? next.map(({ key, date, u, d, e }) => e ? (
-              <div key={key} class="next-row">
-                <span class="when"><b>{date.getDate()}</b><span>{short(date).slice(0, 3)}</span></span>
-                <span class="grow"><span style={{ fontWeight: 600 }}>{e.title}</span><span class="note"><span class="dot" style={{ background: e.color }} aria-hidden="true" />{e.cal}{e.time ? `, ${clock(e.time)}` : ''}{e.days > 1 ? `, through ${short(new Date(new Date(e.date + 'T12:00').getTime() + (e.days - 1) * 864e5)).slice(4)}` : ''}</span></span>
+          <section class="widget" aria-labelledby="h-next">
+            <header class="widget-head"><h2 id="h-next" class="h2">Up next</h2>{next.length > 0 && <button class="linkish" onClick={() => setModal({ kind: 'calendars' })}>Calendars</button>}</header>
+            {groups.length ? groups.map((g) => (
+              <div key={g.lab} class="day-group">
+                <span class={'day-label' + (g.lab === 'Today' ? ' today' : '')}>{g.lab}</span>
+                {g.items.map(({ key, u, d, e }) => e ? (
+                  <div key={key} class="agenda-row">
+                    <span class="bar" style={{ background: e.color }} aria-hidden="true" />
+                    <span class="grow"><span class="a-title">{e.title}</span><span class="note">{e.time ? clock(e.time) : 'All day'}{e.days > 1 ? `, through ${short(new Date(new Date(e.date + 'T12:00').getTime() + (e.days - 1) * 864e5)).slice(4)}` : ''}, {e.cal}</span></span>
+                  </div>
+                ) : (
+                  <button key={key} class="agenda-row" onClick={() => ui({ unitId: u.id, view: d.slot.pt ? 'cal' : 'lesson', sel: d.slot.code })}>
+                    <span class="bar" style={{ background: 'var(--tint)' }} aria-hidden="true" />
+                    <span class="grow"><span class="a-title">{d.slot.title}{d.slot.of > 1 ? `, day ${d.slot.part}` : ''}</span><span class="note">{u.course}, {d.slot.pt ? 'performance task' : 'lesson ' + d.slot.code.slice(1)}</span></span>
+                    <Icon d="chevRight" size={16} />
+                  </button>
+                ))}
               </div>
-            ) : (
-              <button key={key} class="next-row" onClick={() => ui({ unitId: u.id, view: d.slot.pt ? 'cal' : 'lesson', sel: d.slot.code })}>
-                <span class="when"><b>{d.date.getDate()}</b><span>{short(d.date).slice(0, 3)}</span></span>
-                <span class="grow"><span style={{ fontWeight: 600 }}>{d.slot.title}{d.slot.of > 1 ? `, day ${d.slot.part}` : ''}</span><span class="note">{u.course}, {d.slot.pt ? 'Performance task' : 'Lesson ' + d.slot.code.slice(1)}</span></span>
-                <Icon d="chevRight" size={16} />
-              </button>
-            )) : <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Nothing scheduled.</p>}
+            )) : (
+              <div class="widget-empty"><span>Nothing scheduled</span><button class="linkish" onClick={() => setModal({ kind: 'calendars' })}>Import a calendar</button></div>
+            )}
           </section>
-          <section class="panel" aria-labelledby="h-todo">
-            <h2 id="h-todo" class="h2">To do</h2>
+          <section class="widget" aria-labelledby="h-todo">
+            <header class="widget-head"><h2 id="h-todo" class="h2">To do</h2>{tasks.length > 0 && <span class="count-badge">{tasks.length}</span>}</header>
             {tasks.length ? tasks.slice(0, 7).map((t) => (
               <label key={t.note.id + t.i} class="todo">
-                <input type="checkbox" onChange={() => { toggleTask(t.note.id, t.i); toast('Checked off', { label: 'Undo', run: () => toggleTask(t.note.id, t.i) }); }} />
-                <span class="grow"><span>{t.t}</span><button class="note linkish" onClick={(e) => { e.preventDefault(); ui({ view: 'notes', noteId: t.note.id, notesFilter: 'all' }); }}>{t.note.title || 'Untitled'}</button></span>
+                <input type="checkbox" onChange={() => { toggleTask(t.note.id, t.i); toast('Done', { label: 'Undo', run: () => toggleTask(t.note.id, t.i) }); }} />
+                <span class="grow"><span>{t.t}</span><button class="note linkish" onClick={(e) => { e.preventDefault(); ui({ view: 'notes', noteId: t.note.id, notesFilter: 'all' }); }}>{t.note.title || 'New note'}</button></span>
               </label>
-            )) : <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Nothing to do.</p>}
+            )) : <div class="widget-empty"><span>Nothing to do</span><span class="note">Checklists in your notes appear here.</span></div>}
           </section>
         </div>
 
-        {(pinned.length > 0 || recent.length > 0) && (
-          <section aria-labelledby="h-notes" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline' }}><h2 id="h-notes" class="h2" style={{ flex: 1 }}>{pinned.length ? 'Pinned and recent' : 'Recent notes'}</h2><button class="linkish" onClick={() => ui({ view: 'notes', notesFilter: 'all' })}>All notes</button></div>
-            <div class="note-cards">
-              {[...pinned, ...recent].slice(0, 6).map((n) => (
-                <button key={n.id} class="note-card" onClick={() => ui({ view: 'notes', noteId: n.id, notesFilter: 'all' })}>
-                  <span style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 600 }}>{n.pinned && <Icon d="pin" size={14} />}{n.locked && <Icon d="lock" size={14} />}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.title || 'New note'}</span></span>
-                  <span class="muted clamp">{n.locked ? 'Locked' : plain(n.html) || 'No text yet'}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+        <section class="shelf" aria-labelledby="h-notes">
+          <button class="shelf-head" onClick={() => ui({ view: 'notes', notesFilter: 'all' })}><h2 id="h-notes" class="h2">Notes</h2><Icon d="chevRight" size={18} /></button>
+          {cards.length ? (
+            <div class="note-cards">{cards.map((n) => <NoteCard key={n.id} n={n} />)}</div>
+          ) : (
+            <button class="note-card new-card" onClick={() => makeNote()}><Icon d="compose" size={22} /><span>New note</span></button>
+          )}
+        </section>
 
-        <section aria-labelledby="h-units" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h2 id="h-units" class="h2">Units</h2>
+        <section class="shelf" aria-labelledby="h-units">
+          <div class="shelf-head static"><h2 id="h-units" class="h2">Units</h2></div>
           <div class="note-cards">
-            {s.units.map((u) => {
-              const days = schedule(u).days.filter((d) => d.slot);
-              return (
-                <button key={u.id} class="note-card unit-card" onClick={() => ui({ unitId: u.id, view: 'map' })}>
-                  <span class="muted" style={{ fontSize: 13 }}>{u.course}</span>
-                  <span style={{ fontWeight: 600, fontSize: 17 }}>{u.num}, {u.title}</span>
-                  <span class="muted" style={{ fontSize: 13 }}>{u.items.filter((i) => i.stage === 3).length} lessons{days.length ? `, ${short(days[0].date)} to ${short(days[days.length - 1].date)}` : ''}</span>
-                </button>
-              );
-            })}
-            <button class="note-card new-card" onClick={() => setModal({ kind: 'units' })}><Icon d="plus" size={22} /><span style={{ fontWeight: 600 }}>New unit</span></button>
+            {s.units.map((u) => <UnitCard key={u.id} u={u} />)}
+            <button class="note-card new-card" onClick={() => setModal({ kind: 'units' })}><Icon d="plus" size={22} /><span>New unit</span></button>
           </div>
         </section>
 
         {s.settings.claudeOn && s.notes.length > 0 && (
-          <section class="panel" aria-labelledby="h-ask">
-            <h2 id="h-ask" class="h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon d="sparkle" size={18} />Ask about your notes</h2>
-            <form onSubmit={runAsk} style={{ display: 'flex', gap: 8 }}>
-              <input class="input" placeholder="Ask about your notes" aria-label="Ask Claude about your notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
-              <button class="btn" type="submit" disabled={!q.trim()}>Ask</button>
+          <section class="widget ask" aria-label="Ask Claude about your notes">
+            <form onSubmit={runAsk} class="ask-field">
+              <Icon d="sparkle" size={18} />
+              <input placeholder="Ask Claude about your notes" aria-label="Ask Claude about your notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} enterkeyhint="send" />
+              {q.trim() && <button class="ib sm send" type="submit" aria-label="Ask"><Icon d="send" size={16} /></button>}
             </form>
-            {ask && <div class="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 14, borderRadius: 12, background: 'var(--bg)' }} aria-live="polite">
-              <span class="muted" style={{ fontSize: 12, fontWeight: 600 }}>{ask.status === 'done' ? 'Claude draft' : 'Claude'}, reads {ask.notes.length} matching note{ask.notes.length === 1 ? '' : 's'}, never locked ones</span>
-              {ask.status === 'working' && <span>Reading your notes…</span>}
+            {ask && <div class="fade-in ask-answer" aria-live="polite">
+              {ask.status === 'working' && <span class="muted">Reading {ask.notes.length} matching note{ask.notes.length === 1 ? '' : 's'}…</span>}
               {ask.status === 'error' && <span>{ask.err}</span>}
               {ask.status === 'done' && <>
-                <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5, fontSize: 15 }}>{ask.a}</div>
-                <span class="muted" style={{ fontSize: 12 }}>Check before you rely on it. Claude can make mistakes.</span>
-                <div style={{ display: 'flex', gap: 8 }}><button class="btn sm" onClick={() => { makeNote({ title: ask.q, html: ask.a.split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('') }); }}>Save as a note</button><button class="btn sm ghost" onClick={() => setAsk(null)}>Clear</button></div>
+                <div class="selectable" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5, fontSize: 15 }}>{ask.a}</div>
+                <span class="muted" style={{ fontSize: 12 }}>From {ask.notes.length} note{ask.notes.length === 1 ? '' : 's'}. Claude can make mistakes.</span>
+                <div style={{ display: 'flex', gap: 8 }}><button class="btn sm" onClick={() => { makeNote({ title: ask.q, html: ask.a.split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('') }); }}>Save as note</button><button class="btn sm ghost" onClick={() => setAsk(null)}>Clear</button></div>
               </>}
             </div>}
           </section>
@@ -198,6 +188,35 @@ export function HomeView({ s, setModal }) {
       {sheet === 'dictate' && <DictateSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); setDraft((d) => (d ? d + '\n' : '') + h.replace(/<\/?p>/g, '')); ta.current?.focus(); }} />}
       {sheet === 'sketch' && <SketchSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); capture(h); }} />}
     </div>
+  );
+}
+
+function NoteCard({ n }) {
+  const open = () => ui({ view: 'notes', noteId: n.id, notesFilter: 'all' });
+  const hold = useHold((x, y) => openContext(x, y, noteMenu(n, open), n.title || 'New note'));
+  return (
+    <button class="note-card" onClick={open} {...hold}>
+      <span class="nc-title">{n.pinned && <Icon d="pin" size={14} />}{n.locked && <Icon d="lock" size={14} />}<span>{n.title || 'New note'}</span></span>
+      <span class="muted clamp">{n.locked ? 'Locked' : plain(n.html) || 'No text yet'}</span>
+    </button>
+  );
+}
+
+function UnitCard({ u }) {
+  const open = () => ui({ unitId: u.id, view: 'map' });
+  const days = schedule(u).days.filter((d) => d.slot);
+  const hold = useHold((x, y) => openContext(x, y, [
+    ['Open', 'map', open], null,
+    ['Duplicate', 'duplicate', () => { const c = structuredClone(u); c.id = uid(); c.title = u.title + ' copy'; upd2((x2) => { x2.units.push(c); }, { undoable: true }); toast('Unit duplicated', { label: 'Undo', run: undo2 }); }],
+    null,
+    ['Delete', 'trash', () => { upd2((x2) => { trash2(x2, 'unit', u); x2.units = x2.units.filter((y2) => y2.id !== u.id); if (x2.ui.unitId === u.id) x2.ui.unitId = x2.units[0]?.id || null; }, { undoable: true }); toast('Unit moved to Recently deleted', { label: 'Undo', run: undo2 }); }, { destructive: true }]
+  ], u.title));
+  return (
+    <button class="note-card unit-card" onClick={open} {...hold}>
+      <span class="unit-num" aria-hidden="true">{u.num}</span>
+      <span class="nc-title"><span>{u.title}</span></span>
+      <span class="muted" style={{ fontSize: 13 }}>{u.course}{days.length ? `, ${short(days[0].date).slice(4)} to ${short(days[days.length - 1].date).slice(4)}` : ''}</span>
+    </button>
   );
 }
 

@@ -35,6 +35,11 @@ export function makeTheme(settings, systemDark) {
   let cover = P.sw[0];
   for (let k = 1; k <= 20 && contrast('#F4F1EA', cover) < 7; k++) cover = mix(P.sw[0], '#000000', k * 0.04);
   t.cover = cover;
+  // One tint for everything you can tap: the palette's first color, the same as the sidebar.
+  t.tint = fit(P.sw[0], base.bg, 4.5);
+  t.tintFill = dark ? fit(P.sw[0], base.bg, 3) : cover;
+  t.onTint = contrast('#FFFFFF', t.tintFill) >= contrast('#111112', t.tintFill) ? '#FFFFFF' : '#111112';
+  t.tintSoft = rgba(t.tint, dark ? 0.2 : 0.12);
   t.band = P.leather ? '#1B2D24' : 'transparent';
   t.glass = rgba(base.card, 0.78);
   t.glassPanel = rgba(base.panel, 0.88);

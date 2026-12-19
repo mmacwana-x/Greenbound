@@ -208,7 +208,6 @@ function Search({ s, close }) {
             </button>
           ))}
           {q && !results.length && <p class="muted" style={{ padding: 20, fontSize: 14 }}>Nothing matches “{q}”. Locked notes are searched by title only.</p>}
-          {!q && <p class="muted" style={{ padding: '4px 20px 16px', fontSize: 13 }}>Start with # to find a tag.</p>}
         </div>
       </div>
     </div>

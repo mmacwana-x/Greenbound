@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { update, ui, undo, trash, restoreFromTrash, purgeTrash, settings as setS, getState } from '../store.js';
-import { Icon, Editable, Field, toast, Menu, Dialog, links, useSize } from '../ui.jsx';
+import { Icon, Editable, Field, toast, Menu, Dialog, links, useSize, useHold, openContext, SwipeRow } from '../ui.jsx';
 import { NOTE_TEMPLATES, newNote, plain, tagsOf, uid } from '../model.js';
 import { FormatBar } from './format.jsx';
 import { noteMarkdown, safeName } from '../export.js';
@@ -46,6 +46,38 @@ export function filterNotes(s, f, q) {
 const attText = (s, n) => ((n.html || '').match(/f-[a-z0-9]{6,10}/g) || []).map((id) => (s.ocr?.[id] || '')).join(' ').toLowerCase();
 export const allTags = (s) => { const c = {}; s.notes.forEach((n) => !n.locked && tagsOf(n.html).forEach((t) => { c[t] = (c[t] || 0) + 1; })); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
 
+/* ---------- Actions on one note, shared by swipes, press-and-hold menus and the ••• menu ---------- */
+export function deleteNote(id) {
+  update((x) => { const n = x.notes.find((y) => y.id === id); if (!n) return; trash(x, 'note', n); x.notes = x.notes.filter((y) => y.id !== id); if (x.ui.noteId === id) x.ui.noteId = null; }, { undoable: true });
+  toast('Note moved to Recently deleted', { label: 'Undo', run: undo });
+}
+export function togglePin(id) {
+  update((x) => { const n = x.notes.find((y) => y.id === id); n.pinned = !n.pinned; }, { undoable: true });
+}
+export const noteMenu = (n, open) => [
+  ...(open ? [['Open', 'compose', open], null] : []),
+  [n.pinned ? 'Unpin' : 'Pin', 'pin', () => togglePin(n.id)],
+  null,
+  ['Delete', 'trash', () => deleteNote(n.id), { destructive: true }]
+];
+
+function NoteRow({ s, n, current, oneBook }) {
+  const hold = useHold((x, y) => openContext(x, y, noteMenu(n), n.title || 'New note'));
+  const book = s.notebooks.find((b) => b.id === n.notebook)?.name || 'Notes';
+  return (
+    <SwipeRow label={n.title || 'New note'} onFull={() => deleteNote(n.id)} actions={[
+      { label: n.pinned ? 'Unpin' : 'Pin', icon: 'pin', run: () => togglePin(n.id) },
+      { label: 'Delete', icon: 'trash', run: () => deleteNote(n.id), destructive: true }
+    ]}>
+      <button class="note-row" aria-current={current ? 'page' : 'false'} onClick={() => ui({ noteId: n.id })} {...hold}>
+        <span class="nr-title">{n.pinned && <Icon d="pin" size={14} />}{n.locked && <Icon d="lock" size={14} />}<span>{n.title || 'New note'}</span></span>
+        <span class="nr-meta">{when(n.updated)}{oneBook ? '' : ', ' + book}</span>
+        <span class="nr-snip">{n.locked ? 'Locked' : plain(n.html).split('\n')[0] || 'No text yet'}</span>
+      </button>
+    </SwipeRow>
+  );
+}
+
 /* ---------- The sidebar while in Notes ---------- */
 export function NotesRail({ s }) {
   const f = s.ui.notesFilter || 'all';
@@ -54,7 +86,7 @@ export function NotesRail({ s }) {
   const row = (key, label, icon, count, extra) => (
     <div style={{ position: 'relative', display: 'flex' }} key={key}>
       <button class="row" style={{ flex: 1 }} aria-current={f === key ? 'page' : 'false'} onClick={() => ui({ notesFilter: key })}>
-        <Icon d={icon} size={18} /><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>{count != null && <span class="code">{count}</span>}
+        <Icon d={icon} size={18} /><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>{count != null && <span class="count">{count}</span>}
       </button>{extra}
     </div>
   );
@@ -114,13 +146,7 @@ export function NotesView({ s }) {
         </div>
         <input class="input" type="search" placeholder="Search notes, tags and photos" aria-label="Search notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
         <div class="list-anim">
-          {list.map((n) => (
-            <button key={n.id} class="note-row" aria-current={cur?.id === n.id ? 'page' : 'false'} onClick={() => ui({ noteId: n.id })}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 15 }}>{n.pinned && <Icon d="pin" size={14} />}{n.locked && <Icon d="lock" size={14} />}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.title || 'New note'}</span></span>
-              <span class="muted" style={{ fontSize: 13 }}>{when(n.updated)}, {s.notebooks.find((b) => b.id === n.notebook)?.name || 'Notes'}</span>
-              <span class="muted" style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.locked ? 'Locked' : plain(n.html).split('\n')[0] || 'No text yet'}</span>
-            </button>
-          ))}
+          {list.map((n) => <NoteRow key={n.id} s={s} n={n} current={cur?.id === n.id} oneBook={s.notebooks.length < 2} />)}
         </div>
         {!list.length && (q ? <p class="muted" style={{ fontSize: 13, padding: 8 }}>No notes match “{q}”.</p> : <div class="empty"><Icon d="notebook" size={28} /><span>No notes here yet</span><button class="btn sm" onClick={() => makeNote()}>New note</button></div>)}
       </div>
@@ -143,7 +169,7 @@ function NoteEditor({ s, note, back }) {
   const setN = (patch, undoable) => update((x) => { Object.assign(x.notes.find((n) => n.id === note.id), patch, { updated: new Date().toISOString() }); }, { undoable });
   const book = s.notebooks.find((b) => b.id === note.notebook);
   const backlinks = useMemo(() => s.notes.filter((n) => n.id !== note.id && !n.locked && (n.html || '').includes(`data-note="${note.id}"`)), [s.notes, note.id]);
-  const del = () => { update((x) => { trash(x, 'note', x.notes.find((n) => n.id === note.id)); x.notes = x.notes.filter((n) => n.id !== note.id); x.ui.noteId = null; }, { undoable: true }); toast('Note moved to Recently deleted', { label: 'Undo', run: undo }); };
+  const del = () => deleteNote(note.id);
   const doLock = async () => {
     if (!s.settings.lock) { setSheet('create'); return; }
     if (!lock.isUnlocked()) { setSheet('unlock-then-lock'); return; }
@@ -173,9 +199,9 @@ function NoteEditor({ s, note, back }) {
       <div class="scroll note-scroll" style={{ padding: '80px 48px 120px' }}>
         <article class="fade-in" style={{ zoom: 'var(--zoom)', maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12, borderBottom: '1px solid var(--rule)', position: 'relative' }}>
-            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="Title" label="Note title" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.12, fontFamily: 'var(--doc-font)' }} />
+            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="New note" label="Note title" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.12, fontFamily: 'var(--doc-font)' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }} class="muted">
-              <span>Edited {when(note.updated)}, {book?.name || 'Notes'}</span>
+              <span>Edited {when(note.updated)}{s.notebooks.length > 1 ? ', ' + (book?.name || 'Notes') : ''}</span>
               <span style={{ flex: 1 }} />
               {note.locked && unlocked && <button class="ib sm noprint" aria-label="Lock now" onClick={() => lock.lockNow()}><Icon d="lock" size={16} /></button>}
               <button class="ib sm noprint" aria-label={note.pinned ? 'Unpin note' : 'Pin note'} aria-pressed={String(note.pinned)} onClick={() => setN({ pinned: !note.pinned })}><Icon d="pin" size={16} /></button>
@@ -254,15 +280,20 @@ function TrashView({ s }) {
         </div>
         <div class="rows">
           {s.trash.map((t) => (
-            <div class="rowline" key={t.id}>
+            <SwipeRow key={t.id} label={t.label} actions={[
+              { label: 'Restore', icon: 'undo', run: () => { restoreFromTrash(t.id); toast('Restored', { label: 'Undo', run: undo }); } },
+              { label: 'Delete', icon: 'trash', destructive: true, run: () => { purgeTrash(t.id); toast('Deleted', { label: 'Undo', run: undo }); } }
+            ]}>
+            <div class="rowline">
               <span class="muted"><Icon d={t.kind === 'unit' ? 'map' : t.kind === 'notebook' ? 'folder' : 'notebook'} size={20} /></span>
               <span class="grow"><span style={{ fontWeight: 600 }}>{t.label}</span><span class="note">{kinds[t.kind]}, {days(t.deletedAt)} days left</span></span>
               <button class="btn ghost sm" onClick={() => { restoreFromTrash(t.id); toast('Restored', { label: 'Undo', run: undo }); }}>Restore</button>
               <button class="ib sm" aria-label={'Delete ' + t.label + ' now'} onClick={() => { purgeTrash(t.id); toast('Deleted', { label: 'Undo', run: undo }); }}><Icon d="trash" size={16} /></button>
             </div>
+            </SwipeRow>
           ))}
         </div>
-        {!s.trash.length && <div class="empty"><Icon d="trash" size={28} /><span>Nothing here. Deleted notes, notebooks and units wait here for 30 days.</span></div>}
+        {!s.trash.length && <div class="empty"><Icon d="trash" size={28} /><span>Nothing deleted.</span></div>}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, ui, update, updUnit, curUnit, undo, redo, saveStatus } from './store.js';
 import { makeTheme, themeVars } from './theme.js';
-import { Icon, Toast, toast, Field, useSize, Menu } from './ui.jsx';
+import { Icon, Toast, toast, Field, useSize, Menu, ContextHost } from './ui.jsx';
 import { STAGES, kindOf, uid } from './model.js';
 import { schedule, short, lessonText, mailto, icsFor, gcalLink, download, lessonItems, datesFor } from './util.js';
 import { contextFor, SUGGEST, askClaude } from './claude.js';
@@ -64,7 +64,7 @@ export function App() {
   const vars = { ...themeVars(t), '--ui-font': FONTS[st.uiFont] || FONTS.inter, '--doc-font': st.uiFont === 'atkinson' ? FONTS.atkinson : (FONTS[st.docFont] || FONTS.inter), '--zoom': [1, 1.12, 1.25, 1.4][st.scale || 0], '--dir': dir };
   const ctx = { s, unit, t, P, dark, setModal, setPop, setPresent };
   const needsUnit = UNIT_VIEWS.includes(view) && !unit;
-  const showRail = s.ui.rail && view !== 'home';
+  const showRail = s.ui.rail && view !== 'home' && !(UNIT_VIEWS.includes(view) && !unit);
   const showInsp = s.ui.insp && view !== 'home' && (unit || view === 'notes');
   const overlay = size !== 'wide' && (showRail || showInsp);
   // On narrower screens the sidebar slides away once you pick something in it.
@@ -97,6 +97,7 @@ export function App() {
       {modal && <Modals {...ctx} modal={modal} />}
       {present && <Presenter {...ctx} present={present} />}
       {boot !== 'done' && <Splash leaving={boot === 'leaving'} />}
+      <ContextHost />
       <Toast />
     </div>
   );

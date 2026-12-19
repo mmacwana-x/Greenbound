@@ -2,7 +2,7 @@
 // lasso to select, then move, duplicate or delete anything: cards, sticky notes, ink and pictures.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ui, updUnit, undo, redo, canUndo, canRedo } from '../store.js';
-import { Icon, toast } from '../ui.jsx';
+import { Icon, toast, openContext } from '../ui.jsx';
 import { STAGES, uid, blankLesson } from '../model.js';
 import { fileUrl, saveFile, recognize } from '../files.js';
 import { pickFile } from '../capture.jsx';
@@ -68,13 +68,49 @@ export function BoardView({ s, unit }) {
   const has = (t, id) => sel.has(key(t, id));
   const hitStroke = ([x, y]) => [...unit.ink].reverse().find((k) => k.pts.some(([a, b]) => Math.hypot(a - x, b - y) < 10 / cam.z + k.w / 2));
 
+  /* ----- press and hold: select the thing and show its menu ----- */
+  const hold = useRef(null);
+  const boardMenu = (keys) => {
+    const one = keys.size === 1 ? [...keys][0].split(/:(.+)/) : null;
+    const it = one && one[0] === 'card' ? unit.items.find((i) => i.id === one[1]) : null;
+    return [
+      ...(it ? [['Details', 'inspector', () => ui({ sel: it.id, insp: true, ins: 'details' })], ...(/^L\d+$/.test(it.code) ? [['Open lesson', 'clock', () => ui({ view: 'lesson', sel: it.code })]] : []), null] : []),
+      ['Duplicate', 'duplicate', () => duplicateSel(keys)],
+      null,
+      [keys.size > 1 ? `Delete ${keys.size} items` : 'Delete', 'trash', () => deleteSel(keys), { destructive: true }]
+    ];
+  };
+  const elOf = (k) => vp.current?.querySelector(`[data-obj="${k}"]`);
+  const cancelHold = () => { const H = hold.current; if (!H) return; clearTimeout(H.timer); H.keys.forEach((k) => elOf(k)?.classList.remove('holding')); if (!H.fired) hold.current = null; };
+  const startHold = (e, keys) => {
+    cancelHold();
+    keys.forEach((k) => elOf(k)?.classList.add('holding'));
+    const H = { x: e.clientX, y: e.clientY, keys, fired: false };
+    H.timer = setTimeout(() => {
+      H.fired = true; keys.forEach((k) => elOf(k)?.classList.remove('holding'));
+      setDrag(null); pan.current = null; setSel(keys);
+      openContext(H.x, H.y, boardMenu(keys), keys.size > 1 ? `${keys.size} items` : 'Item');
+    }, 450);
+    hold.current = H;
+  };
+  const onContext = (e) => {
+    e.preventDefault();
+    const el = e.target.closest('[data-obj]');
+    let keys = null;
+    if (el) keys = sel.has(el.dataset.obj) ? sel : new Set([el.dataset.obj]);
+    else { const k = hitStroke(world(e.clientX, e.clientY)); if (k) keys = new Set([key('ink', k.id)]); }
+    if (!keys) return;
+    setSel(keys); openContext(e.clientX, e.clientY, boardMenu(keys));
+  };
+
   /* ----- pointer handling on the whole board ----- */
   const onDown = (e) => {
+    if (e.button === 2) return; // right-click opens the menu instead
     if (e.pointerType === 'pen') isPen(e);
     ptrs.current.set(e.pointerId, [e.clientX, e.clientY]);
     vp.current.setPointerCapture(e.pointerId);
     if (ptrs.current.size === 2) { // two fingers: pinch and pan, and cancel whatever one finger started
-      setStroke(null); setLasso(null); setDrag(null); pan.current = null;
+      cancelHold(); hold.current = null; setStroke(null); setLasso(null); setDrag(null); pan.current = null;
       const [a, b] = [...ptrs.current.values()];
       pinch.current = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], cam };
       return;
@@ -84,9 +120,10 @@ export function BoardView({ s, unit }) {
     if (tool === 'erase' && (e.pointerType === 'pen' || !seenPen.current)) { eraseAt(p); setStroke({ erase: true }); return; }
     if (drawWith(e)) { setStroke({ tool: tool === 'hl' ? 'hl' : 'pen', pts: [p] }); return; }
     if (tool === 'lasso' && (e.pointerType === 'pen' || !seenPen.current || e.pointerType === 'mouse')) { setLasso([p]); return; }
-    if (objEl && (tool === 'select' || tool === 'link')) { objDown(e, objEl.dataset.obj, p); return; }
+    if (objEl && (tool === 'select' || tool === 'link')) { if (tool === 'select' && e.button === 0) { const k = objEl.dataset.obj; startHold(e, sel.has(k) ? sel : new Set([k])); } objDown(e, objEl.dataset.obj, p); return; }
     if (tool === 'select') {
       const k = hitStroke(p);
+      if (k && e.button === 0) startHold(e, new Set([key('ink', k.id)]));
       if (k && e.pointerType !== 'touch') { setSel(new Set([key('ink', k.id)])); startDrag(new Set([key('ink', k.id)]), p); return; }
       if (k && e.pointerType === 'touch') { pan.current = { start: [e.clientX, e.clientY], cam, tapInk: k.id }; return; }
     }
@@ -96,6 +133,7 @@ export function BoardView({ s, unit }) {
     pan.current = { start: [e.clientX, e.clientY], cam, tap: true };
   };
   const onMove = (e) => {
+    if (hold.current && !hold.current.fired && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) cancelHold();
     if (!ptrs.current.has(e.pointerId)) return;
     ptrs.current.set(e.pointerId, [e.clientX, e.clientY]);
     if (pinch.current && ptrs.current.size >= 2) {
@@ -115,6 +153,8 @@ export function BoardView({ s, unit }) {
   };
   const onUp = (e) => {
     ptrs.current.delete(e.pointerId);
+    if (hold.current?.fired) { hold.current = null; setDrag(null); pan.current = null; return; }
+    cancelHold();
     if (pinch.current) { if (ptrs.current.size < 2) pinch.current = null; return; }
     if (stroke && !stroke.erase && stroke.pts.length > 1) {
       const color = stroke.tool === 'hl' ? 'hl' : 'ink';
@@ -187,11 +227,11 @@ export function BoardView({ s, unit }) {
     setSel(out); ui({ tool: 'select' });
     if (out.size) toast(`${out.size} selected. Drag to move, or use the bar at the top.`);
   };
-  const deleteSel = () => {
-    if (!sel.size) return;
-    const n = sel.size;
+  const deleteSel = (keys = sel) => {
+    if (!keys.size) return;
+    const n = keys.size;
     updUnit((u) => {
-      for (const k of sel) {
+      for (const k of keys) {
         const [type, id] = k.split(/:(.+)/);
         if (type === 'card') { const it = u.items.find((i) => i.id === id); u.items = u.items.filter((i) => i.id !== id); u.links = u.links.filter(([a, b]) => a !== id && b !== id); if (it) delete u.lessons[it.code]; }
         if (type === 'sticky') u.stickies = u.stickies.filter((i) => i.id !== id);
@@ -202,10 +242,10 @@ export function BoardView({ s, unit }) {
     setSel(new Set()); ui({ sel: null });
     toast(n === 1 ? 'Deleted' : `${n} items deleted`, { label: 'Undo', run: undo });
   };
-  const duplicateSel = () => {
+  const duplicateSel = (keys = sel) => {
     const out = new Set();
     updUnit((u) => {
-      for (const k of sel) {
+      for (const k of keys) {
         const [type, id] = k.split(/:(.+)/);
         if (type === 'sticky') { const o = u.stickies.find((i) => i.id === id); const c = { ...o, id: uid(), x: o.x + 24, y: o.y + 24 }; u.stickies.push(c); out.add(key('sticky', c.id)); }
         if (type === 'img') { const o = u.images.find((i) => i.id === id); const c = { ...o, id: uid(), x: o.x + 24, y: o.y + 24 }; u.images.push(c); out.add(key('img', c.id)); }
@@ -254,7 +294,7 @@ export function BoardView({ s, unit }) {
   return (
     <>
       <div ref={vp} class="board" style={{ backgroundSize: `${grid}px ${grid}px`, backgroundPosition: `${cam.x}px ${cam.y}px`, cursor: tool === 'select' ? (pan.current ? 'grabbing' : 'default') : 'crosshair' }}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={onContext}
         role="application" aria-label="Unit whiteboard. Drag to pan, pinch to zoom.">
         <div style={{ position: 'absolute', left: 0, top: 0, transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`, transformOrigin: '0 0' }}>
           {[1, 2, 3].map((n) => (
@@ -295,7 +335,7 @@ export function BoardView({ s, unit }) {
             return (
               <div key={st.id} data-obj={key('sticky', st.id)} class="sticky-obj" style={{ left: st.x + o[0], top: st.y + o[1], transform: s.settings.motion ? 'none' : 'rotate(-2deg)', outline: on ? '2px solid var(--acc2)' : 'none' }}>
                 <div class="grip" aria-hidden="true" />
-                <textarea id={'st-' + st.id} aria-label="Sticky note" class="hand" defaultValue={st.text} placeholder="Write here" onPointerDown={(e) => e.stopPropagation()}
+                <textarea id={'st-' + st.id} aria-label="Sticky note" class="hand" defaultValue={st.text} placeholder="Write here" onPointerDown={(e) => { e.stopPropagation(); if (e.button === 0) startHold(e, new Set([key('sticky', st.id)])); }}
                   onBlur={(e) => { const v = e.currentTarget.value; if (v !== st.text) updUnit((u) => { u.stickies.find((x) => x.id === st.id).text = v; }, { undoable: true }); }} />
               </div>
             );
@@ -318,8 +358,8 @@ export function BoardView({ s, unit }) {
       {sel.size > 0 && (
         <div class="float toolbar glass pop-in" role="toolbar" aria-label="Selection" style={{ top: 16, left: '50%', transform: 'translateX(-50%)', paddingLeft: 16 }}>
           <span style={{ fontSize: 13, fontWeight: 600, marginRight: 8 }}>{sel.size} selected</span>
-          <button class="tb" aria-label="Duplicate selection" onClick={duplicateSel}><Icon d="duplicate" size={18} /></button>
-          <button class="tb danger" aria-label="Delete selection" onClick={deleteSel}><Icon d="trash" size={18} /></button>
+          <button class="tb" aria-label="Duplicate selection" onClick={() => duplicateSel()}><Icon d="duplicate" size={18} /></button>
+          <button class="tb danger" aria-label="Delete selection" onClick={() => deleteSel()}><Icon d="trash" size={18} /></button>
           <span class="sep" />
           <button class="btn sm quiet" onClick={() => setSel(new Set())}>Done</button>
         </div>

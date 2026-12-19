@@ -1,5 +1,5 @@
 // Shared pieces: icons, switches, dialogs, menus, the rich-text editor, toast.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { IC } from './icons.js';
 import { hydrate, openFile } from './files.js';
 
@@ -33,22 +33,103 @@ export function Dialog({ title, onClose, width = 600, children, wide }) {
 }
 
 // A small menu anchored to a button. items: [label, icon, run, {destructive, checked, disabled}] or null for a divider.
-export function Menu({ items, onClose, style, label = 'Menu' }) {
+export function Menu({ items, onClose, style, label = 'Menu', fixed }) {
   const ref = useRef();
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose();
     const d = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
     addEventListener('keydown', k); setTimeout(() => addEventListener('pointerdown', d), 0);
-    ref.current?.querySelector('button')?.focus();
+    ref.current?.querySelector('button')?.focus({ preventScroll: true });
     return () => { removeEventListener('keydown', k); removeEventListener('pointerdown', d); };
   }, []);
+  // Keep the whole menu on screen, wherever it was opened.
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const anim = el.style.animation; el.style.animation = 'none'; // measure at full size, not mid-animation
+    const r = el.getBoundingClientRect(), m = 8;
+    el.style.animation = anim;
+    const dx = r.left < m ? m - r.left : r.right > innerWidth - m ? innerWidth - m - r.right : 0;
+    const dy = r.bottom > innerHeight - m ? Math.max(m - r.top, innerHeight - m - r.bottom) : r.top < m ? m - r.top : 0;
+    el.style.translate = `${dx}px ${dy}px`;
+  }, []);
   return (
-    <div ref={ref} class="menu" role="menu" aria-label={label} style={style}>
+    <div ref={ref} class={'menu' + (fixed ? ' fixed' : '')} role="menu" aria-label={label} style={style}>
       {items.map((it, i) => it === null ? <div key={i} class="menu-div" role="separator" /> : (
         <button key={i} role="menuitem" disabled={it[3]?.disabled} class={it[3]?.destructive ? 'danger' : ''} onClick={() => { onClose(); it[2](); }}>
           <span style={{ flex: 1 }}>{it[0]}</span>{it[3]?.checked && <Icon d="check" size={14} />}{it[1] && <Icon d={it[1]} size={18} />}
         </button>
       ))}
+    </div>
+  );
+}
+
+// One context menu for the whole app: opened by press and hold, or a secondary click.
+let showContext = () => {};
+export const openContext = (x, y, items, label = 'Actions') => showContext({ x, y, items, label });
+export function ContextHost() {
+  const [c, setC] = useState(null);
+  showContext = setC;
+  if (!c) return null;
+  return <Menu fixed label={c.label} items={c.items} onClose={() => setC(null)} style={{ left: c.x, top: c.y }} />;
+}
+
+// Press and hold (about half a second, without moving) or right-click. The held item dips slightly
+// while you hold, so you can feel it coming. A hold never also counts as a tap.
+export function useHold(onHold, ms = 450) {
+  const t = useRef(null), at = useRef([0, 0]), fired = useRef(false), el = useRef(null);
+  const clear = () => { clearTimeout(t.current); t.current = null; el.current?.classList.remove('holding'); };
+  return {
+    onPointerDown: (e) => {
+      if (e.button > 0) return;
+      fired.current = false; at.current = [e.clientX, e.clientY]; el.current = e.currentTarget;
+      el.current.classList.add('holding');
+      t.current = setTimeout(() => { t.current = null; fired.current = true; el.current?.classList.remove('holding'); onHold(at.current[0], at.current[1]); }, ms);
+    },
+    onPointerMove: (e) => { if (t.current && Math.hypot(e.clientX - at.current[0], e.clientY - at.current[1]) > 8) clear(); },
+    onPointerUp: clear, onPointerCancel: clear, onPointerLeave: clear,
+    onClickCapture: (e) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false; } },
+    onContextMenu: (e) => { e.preventDefault(); if (fired.current) return; clear(); fired.current = true; onHold(e.clientX, e.clientY); setTimeout(() => { fired.current = false; }, 400); }
+  };
+}
+
+// A row you can swipe left to reveal actions, like Mail and Notes. Swipe a little and it stays open;
+// swipe all the way and it runs the last action. Vertical scrolling is left alone.
+let closeOpenRow = null;
+export function SwipeRow({ actions, onFull, children, label }) {
+  const [x, setX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const g = useRef(null), host = useRef(), moved = useRef(false);
+  const W = actions.length * 76;
+  const close = () => setX(0);
+  const down = (e) => { if (e.button > 0) return; g.current = { x0: e.clientX, y0: e.clientY, base: x, axis: null, id: e.pointerId }; moved.current = false; };
+  const move = (e) => {
+    const G = g.current; if (!G) return;
+    const dx = e.clientX - G.x0, dy = e.clientY - G.y0;
+    if (!G.axis) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; G.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; if (G.axis === 'x') { e.currentTarget.setPointerCapture(G.id); setDragging(true); if (closeOpenRow && closeOpenRow !== close) closeOpenRow(); } }
+    if (G.axis !== 'x') return;
+    moved.current = true;
+    let nx = Math.min(0, G.base + dx);
+    const full = host.current.clientWidth * 0.62;
+    if (!onFull && nx < -W) nx = -W - (64 * (-nx - W)) / (-nx - W + 150); // rubber band past the actions
+    setX(Math.max(nx, -full - 40));
+  };
+  const up = () => {
+    const G = g.current; g.current = null; setDragging(false);
+    if (!G || G.axis !== 'x') return;
+    const full = host.current.clientWidth * 0.62;
+    if (onFull && x < -full) { setX(-host.current.clientWidth); setTimeout(onFull, 180); return; }
+    if (x < -W / 2) { setX(-W); closeOpenRow = close; } else setX(0);
+  };
+  return (
+    <div class="swipe" ref={host}>
+      <div class="swipe-actions" aria-hidden={x === 0 ? 'true' : 'false'} style={{ visibility: x === 0 && !dragging ? 'hidden' : 'visible' }}>
+        {actions.map((a, i) => <button key={i} class={a.destructive ? 'danger' : ''} tabIndex={x === 0 ? -1 : 0} onClick={() => { setX(0); a.run(); }}><Icon d={a.icon} size={20} /><span>{a.label}</span></button>)}
+      </div>
+      <div class={'swipe-body' + (dragging ? '' : ' settle')} style={{ transform: `translateX(${x}px)` }} aria-label={label}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onClickCapture={(e) => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } else if (x !== 0) { e.preventDefault(); e.stopPropagation(); setX(0); } }}>
+        {children}
+      </div>
     </div>
   );
 }
