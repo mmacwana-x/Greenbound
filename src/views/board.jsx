@@ -30,7 +30,9 @@ export function BoardView({ s, unit }) {
   const tool = s.ui.tool || 'select';
   const ubd = s.settings.ubd, lefty = s.settings.lefty;
   const [cam, setCam] = useState(unit.cam || { x: 0, y: 0, z: 1 });
-  const [sel, setSel] = useState(new Set());
+  const [sel, setSelRaw] = useState(new Set());
+  const [quiet, setQuiet] = useState(false); // selected from a menu: the menu is the toolbar
+  const setSel = (v) => { setQuiet(false); setSelRaw(v); };
   const [drag, setDrag] = useState(null); // { dx, dy, moved, keys, start:[x,y] } or { resize, id, w0, h0, start }
   const [stroke, setStroke] = useState(null);
   const [lasso, setLasso] = useState(null);
@@ -88,7 +90,7 @@ export function BoardView({ s, unit }) {
     const H = { x: e.clientX, y: e.clientY, keys, fired: false };
     H.timer = setTimeout(() => {
       H.fired = true; keys.forEach((k) => elOf(k)?.classList.remove('holding'));
-      setDrag(null); pan.current = null; setSel(keys);
+      setDrag(null); pan.current = null; setSelRaw(keys); setQuiet(true);
       openContext(H.x, H.y, boardMenu(keys), keys.size > 1 ? `${keys.size} items` : 'Item');
     }, 450);
     hold.current = H;
@@ -100,7 +102,7 @@ export function BoardView({ s, unit }) {
     if (el) keys = sel.has(el.dataset.obj) ? sel : new Set([el.dataset.obj]);
     else { const k = hitStroke(world(e.clientX, e.clientY)); if (k) keys = new Set([key('ink', k.id)]); }
     if (!keys) return;
-    setSel(keys); openContext(e.clientX, e.clientY, boardMenu(keys));
+    setSelRaw(keys); setQuiet(true); openContext(e.clientX, e.clientY, boardMenu(keys));
   };
 
   /* ----- pointer handling on the whole board ----- */
@@ -355,7 +357,7 @@ export function BoardView({ s, unit }) {
         </div>
       </div>
 
-      {sel.size > 0 && (
+      {sel.size > 0 && !quiet && (
         <div class="float toolbar glass pop-in" role="toolbar" aria-label="Selection" style={{ top: 16, left: '50%', transform: 'translateX(-50%)', paddingLeft: 16 }}>
           <span style={{ fontSize: 13, fontWeight: 600, marginRight: 8 }}>{sel.size} selected</span>
           <button class="tb" aria-label="Duplicate selection" onClick={() => duplicateSel()}><Icon d="duplicate" size={18} /></button>

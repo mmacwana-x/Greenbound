@@ -35,7 +35,7 @@ export function LessonView({ s, unit }) {
             <textarea class="field h1" rows={1} aria-label="Lesson title" defaultValue={it.title} key={it.id} onBlur={(e) => e.currentTarget.value !== it.title && updUnit((u) => { u.items.find((i) => i.id === it.id).title = e.currentTarget.value; }, { undoable: true })} style={{ resize: 'none', fieldSizing: 'content' }} />
             <div class="meta">
               <span>{dates.length ? dates.map(short).join(' + ') : 'Not scheduled'}</span>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Days <input type="number" min="1" max="10" value={L.days} aria-label="Number of class days" onChange={(e) => up((l) => { l.days = Math.max(1, +e.currentTarget.value || 1); })} style={{ width: 44, border: '1px solid var(--rule)', borderRadius: 8, background: 'transparent', padding: '4px 6px' }} /></label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Days <input type="number" min="1" max="10" value={L.days} aria-label="Number of class days" onChange={(e) => up((l) => { l.days = Math.max(1, +e.currentTarget.value || 1); })} style={{ width: 44, border: '1px solid var(--rule)', borderRadius: 10, background: 'transparent', padding: '4px 6px' }} /></label>
               {it.std && <span><span class="dot" style={{ background: 'var(--text)' }} />{it.std.split('·')[0].trim()}</span>}
               {it.sep && <span><span class="dot" style={{ background: 'var(--B)' }} />{it.sep}</span>}
               {it.ccc && <span><span class="dot" style={{ background: 'var(--G)' }} />{it.ccc}</span>}

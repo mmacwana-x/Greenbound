@@ -65,7 +65,7 @@ export function App() {
   const ctx = { s, unit, t, P, dark, setModal, setPop, setPresent };
   const needsUnit = UNIT_VIEWS.includes(view) && !unit;
   const showRail = s.ui.rail && view !== 'home' && !(UNIT_VIEWS.includes(view) && !unit);
-  const showInsp = s.ui.insp && view !== 'home' && (unit || view === 'notes');
+  const showInsp = s.ui.insp && view !== 'home' && (view === 'notes' ? st.claudeOn : !!unit);
   const overlay = size !== 'wide' && (showRail || showInsp);
   // On narrower screens the sidebar slides away once you pick something in it.
   const pickKey = [view, s.ui.sel, s.ui.noteId, s.ui.notesFilter, s.ui.unitId].join('|');
@@ -126,6 +126,7 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
     ['mail', 'Mail', 'mail'], ['gcal', 'Calendar', 'calCheck'], ['classroom', 'Google Classroom', 'classroom']
   ];
   const railLabel = view === 'notes' ? 'Notebooks' : 'Unit outline';
+  const inspOk = view !== 'home' && (view === 'notes' ? st.claudeOn : !!unit);
   const [menu, setMenu] = useState(null);
   const openApp = (id) => id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id);
   const appItems = apps.map(([id, label, d]) => [id === 'sync' ? (saveStatus.error ? 'Couldn’t save' : 'Saved. Version history') : label, d, () => openApp(id)]);
@@ -185,7 +186,7 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
           <button class="cb live" aria-label="Share and export" title="Share and export" onClick={() => setModal({ kind: 'share' })}><Icon d="share" size={18} /></button>
         </div>
         <button class="present" aria-label={unit ? 'Present the question board' : 'Start a unit to present'} disabled={!unit} style={{ opacity: unit ? 1 : 0.35 }} onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
-        <button class="ib" aria-label={lefty ? railLabel : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={rightToggle}><Icon d="inspector" /></button>
+        <button class="ib" aria-label={lefty ? railLabel : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} disabled={lefty ? view === 'home' : !inspOk} style={{ opacity: (lefty ? view === 'home' : !inspOk) ? 0.35 : 1 }} onClick={rightToggle}><Icon d="inspector" /></button>
       </div>
     </header>
   );
@@ -261,6 +262,13 @@ function Rail({ s, unit, setModal }) {
 function Inspector(props) {
   const { s } = props;
   const tab = s.ui.ins;
+  // In Notes the panel is only Claude: card details and sources belong to units.
+  if (s.ui.view === 'notes') return (
+    <aside class="insp" aria-label="Claude">
+      <div class="insp-head"><h2 class="h2"><Icon d="sparkle" size={18} />Claude</h2><button class="ib" aria-label="Close" onClick={() => ui({ insp: false })}><Icon d="x" size={16} /></button></div>
+      <ClaudePanel {...props} />
+    </aside>
+  );
   return (
     <aside class="insp" aria-label="Details panel">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -416,7 +424,7 @@ function ClaudePanel({ s, unit, setModal }) {
           </div>
         </div>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { run(q.trim()); setQ(''); } }} style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 4px 4px 16px', borderRadius: 22, background: 'var(--card)' }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { run(q.trim()); setQ(''); } }} style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 4px 4px 16px', borderRadius: 14, background: 'var(--card)' }}>
         <input aria-label="Ask Claude" placeholder={ctx.kind === 'note' ? 'Ask about this note' : ctx.kind === 'lesson' ? 'Ask about this lesson' : 'Ask about this unit'} value={q} onInput={(e) => setQ(e.currentTarget.value)} style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', fontSize: 14 }} />
         <button class="ib sm" type="submit" aria-label="Send" style={{ background: 'var(--text)', color: 'var(--bg)' }}><Icon d="send" size={16} /></button>
       </form>

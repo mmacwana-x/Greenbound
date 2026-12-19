@@ -45,7 +45,7 @@ export function SlidesView({ s, unit, setPresent }) {
             const deck = slidesFor(unit, it.code);
             return (
               <div key={it.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <button onClick={() => setPresent({ kind: 'slides', code: it.code, i: 0 })} aria-label={`Present ${it.title}, ${deck.length} slides`} style={{ position: 'relative', aspectRatio: '16 / 9', border: '1px solid var(--rule)', borderRadius: 12, overflow: 'hidden', padding: 0, background: 'var(--bg)' }}>
+                <button onClick={() => setPresent({ kind: 'slides', code: it.code, i: 0 })} aria-label={`Present ${it.title}, ${deck.length} slides`} style={{ position: 'relative', aspectRatio: '16 / 9', border: '1px solid var(--rule)', borderRadius: 16, overflow: 'hidden', padding: 0, background: 'var(--bg)' }}>
                   {deck[0] && <Slide sl={deck[0]} scale={0.38} />}
                   <span class="glass" style={{ position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon d="play" size={16} fill /></span>
                 </button>
