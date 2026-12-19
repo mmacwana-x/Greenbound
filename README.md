@@ -4,16 +4,19 @@ A lesson-planning app for iPad: notes, a unit mind map, a backward-design (UbD) 
 
 ## What's in beta 0.2
 
-- **Home**: a short start-up screen, then a dashboard.
-  - Quick capture with text, a photo or scan, a sketch, a recording or dictation.
-  - Up next (lesson days across units), To do (open checklist items from every note), pinned and recent notes, units.
-  - Ask Claude about your notes.
+- **Home**: widgets you arrange yourself.
+  - Today, This week, Unit progress, To do, Recent notes, Units and Up next.
+  - Tap Edit, or press and hold a widget, to add, remove, resize (small, medium, large) or drag widgets into a new order.
+  - The + button captures a note, photo or scan, sketch, recording or dictation.
 - **Notes**:
   - Notebooks, #tags, pins, and templates (meeting notes, lesson reflection, observation, daily journal, project brief, or your own).
   - Markdown shortcuts as you type: `#` heading, `-` list, `[]` checklist, `>` quote, ```` ``` ```` code, `**bold**`, `==highlight==`, `` `code` ``.
   - Tables, links to other notes with `[[Title]]` and a Linked from list, attachments (photos, camera scans, PDFs and files, audio recordings, Pencil sketches), dictation.
   - Note locking: AES-256, with a passcode-derived key that never leaves memory.
 - **Board**: an infinite whiteboard.
+  - Apple Pencil ink is smooth and sharp at any zoom, with pressure.
+  - Tap the active pen or highlighter for color, thickness, stability and pressure. Settings › Apple Pencil chooses whether a finger draws or only Pencil.
+  - Select a card and drag its corner to resize it.
   - Pan with a finger, pinch or ⌘-scroll to zoom, Fit.
   - Apple Pencil ink with palm rejection, sticky notes, cards, photos on the board.
   - Lasso select, then move, duplicate or delete; tap a stroke to select it. Undo and redo.

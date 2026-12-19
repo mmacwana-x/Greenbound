@@ -1,7 +1,8 @@
 // Home: the first thing you see. Capture a thought, see what's next, pick up where you left off.
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { ui, update, getState } from '../store.js';
-import { Icon, toast, esc, useHold, openContext } from '../ui.jsx';
+import { Icon, toast, esc, useHold, openContext, Menu, Dialog, useSize } from '../ui.jsx';
+import { settings as setS } from '../store.js';
 import { update as upd2, undo as undo2, trash as trash2 } from '../store.js';
 import { plain, uid } from '../model.js';
 import { schedule, short } from '../util.js';
@@ -29,7 +30,7 @@ function toggleTask(noteId, idx) {
   }, { undoable: true });
 }
 // Lesson days and imported calendar events, soonest first.
-function upNext(s) {
+function upNext(s, n = 5) {
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const out = [];
   for (const u of s.units) for (const d of schedule(u).days) if (d.slot && !d.off && d.date >= start) out.push({ key: u.id + d.iso, date: d.date, sortKey: d.iso + ' 00', u, d });
@@ -39,7 +40,7 @@ function upNext(s) {
     // A multi-day event shows once, on its first day in view.
     (idx.get(iso) || []).forEach((e) => { const k = e.cal + e.title + e.date; if (seen.has(k)) return; seen.add(k); out.push({ key: k, date: day, sortKey: iso + ' ' + (e.time || '01'), e }); });
   }
-  return out.sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(0, 5);
+  return out.sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(0, n);
 }
 const dayLabel = (d) => {
   const t = new Date(); t.setHours(0, 0, 0, 0);
@@ -53,156 +54,264 @@ function relevantNotes(s, q) {
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map((x) => x.n);
 }
 
-export function HomeView({ s, setModal }) {
-  const [draft, setDraft] = useState('');
-  const [sheet, setSheet] = useState(null);
-  const [ask, setAsk] = useState(null);
-  const [q, setQ] = useState('');
-  const ta = useRef();
-  const name = (s.settings.name || '').split(' ')[0];
-  const tasks = useMemo(() => openTasks(s), [s.notes]);
-  const next = useMemo(() => upNext(s), [s.units]);
-  const pinned = s.notes.filter((n) => n.pinned).slice(0, 6);
-  const recent = [...s.notes].filter((n) => !n.pinned).sort((a, b) => (b.updated > a.updated ? 1 : -1)).slice(0, 6 - Math.min(pinned.length, 3));
+/* ---------- Widgets ---------- */
+// Each widget lists the sizes it comes in: S is one square, M two side by side, L a two-by-two block.
+export const WIDGETS = {
+  today: { name: 'Today', sizes: ['L', 'M'], icon: 'cal', about: 'The date and what’s on today.' },
+  week: { name: 'This week', sizes: ['M'], icon: 'pacing', about: 'Lessons, events and days off, Monday to Friday.' },
+  progress: { name: 'Unit progress', sizes: ['S'], icon: 'map', about: 'How far through the unit you are.' },
+  todo: { name: 'To do', sizes: ['S', 'M'], icon: 'checklist', about: 'Open checklist items from your notes.' },
+  notes: { name: 'Recent notes', sizes: ['M', 'L'], icon: 'notebook', about: 'Your latest and pinned notes.' },
+  units: { name: 'Units', sizes: ['M'], icon: 'map', about: 'Open a unit, or start one.' },
+  upnext: { name: 'Up next', sizes: ['M', 'L'], icon: 'clock', about: 'Lessons and events, grouped by day.' }
+};
+const DEFAULT_HOME = [['today', 'L'], ['week', 'M'], ['progress', 'S'], ['todo', 'S'], ['notes', 'M'], ['units', 'M']];
+const SIZE_NAME = { S: 'Small', M: 'Medium', L: 'Large' };
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  const capture = (extraHtml = '') => {
-    const text = draft.trim();
-    if (!text && !extraHtml) return;
-    // First line becomes the title; a long first line stays in the body too, so nothing is cut.
-    const lines = text ? text.split('\n') : [];
-    const first = lines[0] || '';
-    const long = first.length > 60;
-    const title = !first ? (extraHtml.includes('audio') ? 'Recording' : extraHtml.includes('Sketch') ? 'Sketch' : 'Photo') : long ? first.slice(0, 57).trim() + '…' : first;
-    const body = (long ? lines : lines.slice(1)).filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join('') + extraHtml;
-    const id = uid(); const t = new Date().toISOString();
-    update((x) => { x.notes.unshift({ id, title, html: body, notebook: x.notebooks[0].id, pinned: false, locked: null, created: t, updated: t }); }, { undoable: true });
-    setDraft('');
-    toast('Saved to ' + s.notebooks[0].name, { label: 'Open', run: () => ui({ view: 'notes', noteId: id, notesFilter: 'all' }) });
-  };
-  const runAsk = async (e) => {
-    e.preventDefault(); const question = q.trim(); if (!question) return;
-    const notes = relevantNotes(s, question);
-    setAsk({ q: question, status: 'working', notes });
-    const body = notes.length ? notes.map((n) => `Note "${n.title || 'Untitled'}":\n${plain(n.html).slice(0, 1800)}`).join('\n\n') : 'No notes matched the question.';
-    try { setAsk({ q: question, status: 'done', notes, a: await askClaude(s.settings.claudeUrl, { body: 'Answer from these notes of mine, and say which note each point comes from. If they don’t answer it, say so.\n\n' + body }, question) }); }
-    catch (err) { setAsk({ q: question, status: 'error', notes, err: err.message === 'no-server' ? 'Add your Claude server in Settings › Claude first.' : err.message === 'Failed to fetch' ? 'Couldn’t reach your Claude server. Check your connection.' : err.message }); }
-  };
+function todayData(s) {
+  const now = new Date(); now.setHours(0, 0, 0, 0); const t = iso(now);
+  const items = [];
+  for (const u of s.units) for (const d of schedule(u).days) if (d.iso === t && d.slot && !d.off) items.push({ key: u.id + t, color: 'var(--tint)', title: d.slot.title + (d.slot.of > 1 ? `, day ${d.slot.part}` : ''), sub: `${u.course}, ${d.slot.pt ? 'performance task' : 'lesson ' + d.slot.code.slice(1)}`, go: () => ui({ unitId: u.id, view: d.slot.pt ? 'cal' : 'lesson', sel: d.slot.code }) });
+  (eventIndex(s.calendars).get(t) || []).forEach((e, i) => items.push({ key: 'e' + i, color: e.color, title: e.title, sub: e.time ? clock(e.time) : 'All day', time: e.time || '00' }));
+  const next = upNext(s, 12).find((x) => x.u);
+  return { now, items, next };
+}
 
-  // Group what's coming by day, like the Calendar widget.
-  const groups = [];
-  for (const it of next) { const lab = dayLabel(it.date); const g = groups[groups.length - 1]; if (g && g.lab === lab) g.items.push(it); else groups.push({ lab, items: [it] }); }
-  const cards = [...pinned, ...recent].slice(0, 6);
-
+function WToday({ s, size, edit }) {
+  const { now, items, next } = todayData(s);
+  const open = items.find((x) => x.go)?.go || (next && (() => ui({ unitId: next.u.id, view: next.d.slot.pt ? 'cal' : 'lesson', sel: next.d.slot.code })));
+  const list = items.slice(0, size === 'L' ? 3 : 2);
   return (
-    <div class="scroll">
-      <div class="home">
-        <header class="home-head">
-          <span class="home-date">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
-          <h1 class="h1 display">{greet()}{name ? `, ${name}` : ''}</h1>
-        </header>
-
-        <section class="capture" aria-label="Quick capture">
-          <textarea ref={ta} rows={1} placeholder="Capture a thought" title="⌘ Return saves" aria-label="Quick note" value={draft}
-            onInput={(e) => { setDraft(e.currentTarget.value); e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = Math.min(220, e.currentTarget.scrollHeight) + 'px'; }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); capture(); } }} />
-          <div class="capture-tools">
-            <button class="ib" aria-label="Photo or scan" onClick={async () => { const f = await pickFile('image/*', 'environment'); if (f) capture(await attach(f, 'Scan')); }}><Icon d="camera" size={20} /></button>
-            <button class="ib" aria-label="Sketch" onClick={() => setSheet('sketch')}><Icon d="pen" size={20} /></button>
-            <button class="ib" aria-label="Record audio" onClick={() => setSheet('record')}><Icon d="waveform" size={20} /></button>
-            <button class="ib" aria-label="Dictate" onClick={() => setSheet('dictate')}><Icon d="mic" size={20} /></button>
-            {draft.trim() && <button class="btn sm pop-in" style={{ marginLeft: 'auto' }} onClick={() => capture()}>Save</button>}
-          </div>
-        </section>
-
-        <div class="home-grid">
-          <section class="widget" aria-labelledby="h-next">
-            <header class="widget-head"><h2 id="h-next" class="h2">Up next</h2>{next.length > 0 && <button class="linkish" onClick={() => setModal({ kind: 'calendars' })}>Calendars</button>}</header>
-            {groups.length ? groups.map((g) => (
-              <div key={g.lab} class="day-group">
-                <span class={'day-label' + (g.lab === 'Today' ? ' today' : '')}>{g.lab}</span>
-                {g.items.map(({ key, u, d, e }) => e ? (
-                  <div key={key} class="agenda-row">
-                    <span class="bar" style={{ background: e.color }} aria-hidden="true" />
-                    <span class="grow"><span class="a-title">{e.title}</span><span class="note">{e.time ? clock(e.time) : 'All day'}{e.days > 1 ? `, through ${short(new Date(new Date(e.date + 'T12:00').getTime() + (e.days - 1) * 864e5)).slice(4)}` : ''}, {e.cal}</span></span>
-                  </div>
-                ) : (
-                  <button key={key} class="agenda-row" onClick={() => ui({ unitId: u.id, view: d.slot.pt ? 'cal' : 'lesson', sel: d.slot.code })}>
-                    <span class="bar" style={{ background: 'var(--tint)' }} aria-hidden="true" />
-                    <span class="grow"><span class="a-title">{d.slot.title}{d.slot.of > 1 ? `, day ${d.slot.part}` : ''}</span><span class="note">{u.course}, {d.slot.pt ? 'performance task' : 'lesson ' + d.slot.code.slice(1)}</span></span>
-                    <Icon d="chevRight" size={16} />
-                  </button>
-                ))}
-              </div>
-            )) : (
-              <div class="widget-empty"><span>Nothing scheduled</span><button class="linkish" onClick={() => setModal({ kind: 'calendars' })}>Import a calendar</button></div>
-            )}
-          </section>
-          <section class="widget" aria-labelledby="h-todo">
-            <header class="widget-head"><h2 id="h-todo" class="h2">To do</h2>{tasks.length > 0 && <span class="count-badge">{tasks.length}</span>}</header>
-            {tasks.length ? tasks.slice(0, 7).map((t) => (
-              <label key={t.note.id + t.i} class="todo">
-                <input type="checkbox" onChange={() => { toggleTask(t.note.id, t.i); toast('Done', { label: 'Undo', run: () => toggleTask(t.note.id, t.i) }); }} />
-                <span class="grow"><span>{t.t}</span><button class="note linkish" onClick={(e) => { e.preventDefault(); ui({ view: 'notes', noteId: t.note.id, notesFilter: 'all' }); }}>{t.note.title || 'New note'}</button></span>
-              </label>
-            )) : <div class="widget-empty"><span>Nothing to do</span><span class="note">Checklists in your notes appear here.</span></div>}
-          </section>
-        </div>
-
-        <section class="shelf" aria-labelledby="h-notes">
-          <button class="shelf-head" onClick={() => ui({ view: 'notes', notesFilter: 'all' })}><h2 id="h-notes" class="h2">Notes</h2><Icon d="chevRight" size={18} /></button>
-          {cards.length ? (
-            <div class="note-cards">{cards.map((n) => <NoteCard key={n.id} n={n} />)}</div>
-          ) : (
-            <button class="note-card new-card" onClick={() => makeNote()}><Icon d="compose" size={22} /><span>New note</span></button>
-          )}
-        </section>
-
-        <section class="shelf" aria-labelledby="h-units">
-          <div class="shelf-head static"><h2 id="h-units" class="h2">Units</h2></div>
-          <div class="note-cards">
-            {s.units.map((u) => <UnitCard key={u.id} u={u} />)}
-            <button class="note-card new-card" onClick={() => setModal({ kind: 'units' })}><Icon d="plus" size={22} /><span>New unit</span></button>
-          </div>
-        </section>
-
-        {s.settings.claudeOn && s.notes.length > 0 && (
-          <section class="widget ask" aria-label="Ask Claude about your notes">
-            <form onSubmit={runAsk} class="ask-field">
-              <Icon d="sparkle" size={18} />
-              <input placeholder="Ask Claude about your notes" aria-label="Ask Claude about your notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} enterkeyhint="send" />
-              {q.trim() && <button class="ib sm send" type="submit" aria-label="Ask"><Icon d="send" size={16} /></button>}
-            </form>
-            {ask && <div class="fade-in ask-answer" aria-live="polite">
-              {ask.status === 'working' && <span class="muted">Reading {ask.notes.length} matching note{ask.notes.length === 1 ? '' : 's'}…</span>}
-              {ask.status === 'error' && <span>{ask.err}</span>}
-              {ask.status === 'done' && <>
-                <div class="selectable" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5, fontSize: 15 }}>{ask.a}</div>
-                <span class="muted" style={{ fontSize: 12 }}>From {ask.notes.length} note{ask.notes.length === 1 ? '' : 's'}. Claude can make mistakes.</span>
-                <div style={{ display: 'flex', gap: 8 }}><button class="btn sm" onClick={() => { makeNote({ title: ask.q, html: ask.a.split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('') }); }}>Save as note</button><button class="btn sm ghost" onClick={() => setAsk(null)}>Clear</button></div>
-              </>}
-            </div>}
-          </section>
-        )}
+    <div class={'w-today ' + size}>
+      <div class="w-date"><span class="big">{now.getDate()}</span><span class="w-date-words"><b>{now.toLocaleDateString('en-US', { weekday: 'long' })}</b><span>{now.toLocaleDateString('en-US', { month: 'long' })}</span></span></div>
+      <div class="w-list">
+        {list.map((x) => (
+          <button key={x.key} class="w-row" disabled={!x.go || edit} onClick={x.go}><span class="bar" style={{ background: x.color }} /><span class="grow"><span class="t">{x.title}</span><span class="m">{x.sub}</span></span></button>
+        ))}
+        {!list.length && <>
+          <span class="m">Nothing today</span>
+          {next && <button class="w-row" disabled={edit} onClick={open}><span class="bar" style={{ background: 'var(--tint)' }} /><span class="grow"><span class="t">{next.d.slot.title}</span><span class="m">Next, {dayLabel(next.date)}</span></span></button>}
+        </>}
       </div>
-      {sheet === 'record' && <RecordSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); capture(h); }} />}
-      {sheet === 'dictate' && <DictateSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); setDraft((d) => (d ? d + '\n' : '') + h.replace(/<\/?p>/g, '')); ta.current?.focus(); }} />}
-      {sheet === 'sketch' && <SketchSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); capture(h); }} />}
+      {size === 'L' && open && <div class="w-actions"><button class="btn" disabled={edit} onClick={open}>Open lesson</button></div>}
     </div>
   );
 }
 
-function NoteCard({ n }) {
+function WWeek({ s }) {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const mon = new Date(now); const dow = now.getDay();
+  mon.setDate(now.getDate() + (dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow));
+  const idx = eventIndex(s.calendars);
+  const days = Array.from({ length: 5 }, (_, k) => { const d = new Date(mon); d.setDate(mon.getDate() + k); return d; });
+  const per = days.map((d) => {
+    const t = iso(d); const bars = []; let off = false;
+    for (const u of s.units) for (const x of schedule(u).days) if (x.iso === t) { if (x.off) off = true; else if (x.slot) bars.push('var(--tint)'); }
+    (idx.get(t) || []).forEach((e) => bars.push(e.color));
+    return { d, t, bars: bars.slice(0, 3), off: off && !bars.length, today: t === iso(now) };
+  });
+  return (
+    <div class="w-week">
+      {per.map((x) => (
+        <div key={x.t} class={'w-day' + (x.today ? ' today' : '') + (x.off ? ' off' : '')}>
+          <span class="dow">{x.d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+          <span class="num">{x.d.getDate()}</span>
+          <span class="bars">{x.off ? <span class="m">Off</span> : x.bars.map((c, i) => <span key={i} style={{ background: c }} />)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WProgress({ s, setModal, edit }) {
+  const u = s.units.find((x) => x.id === s.ui.unitId) || s.units[0];
+  if (!u) return <div class="w-empty center"><span>No units yet</span><button class="linkish" disabled={edit} onClick={() => setModal({ kind: 'units' })}>Start a unit</button></div>;
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const days = schedule(u).days.filter((d) => d.slot);
+  const lessons = days.filter((d) => !d.slot.pt), done = lessons.filter((d) => d.date < now).length;
+  const pt = days.find((d) => d.slot.pt && d.date >= now);
+  const C = 2 * Math.PI * 34, frac = lessons.length ? done / lessons.length : 0;
+  return (
+    <button class="w-progress" disabled={edit} onClick={() => ui({ unitId: u.id, view: 'cal' })}>
+      <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label={`${done} of ${lessons.length} lesson days taught`}>
+        <circle cx="42" cy="42" r="34" fill="none" stroke="var(--off)" stroke-width="8" />
+        {frac > 0 && <circle cx="42" cy="42" r="34" fill="none" stroke="var(--tint)" stroke-width="8" stroke-linecap="round" stroke-dasharray={`${frac * C} ${C}`} transform="rotate(-90 42 42)" />}
+        <text x="42" y="48" text-anchor="middle" font-size="17" font-weight="600" fill="var(--text)">{done}/{lessons.length}</text>
+      </svg>
+      <span class="t one">{u.title}</span>
+      <span class="m">{pt ? (Math.round((pt.date - now) / 864e5) === 0 ? 'Task today' : `Task in ${Math.round((pt.date - now) / 864e5)} days`) : done >= lessons.length ? 'Unit done' : `${lessons.length - done} lessons left`}</span>
+    </button>
+  );
+}
+
+function WTodo({ s, size, edit }) {
+  const tasks = openTasks(s);
+  return (
+    <div class="w-todo">
+      <div class="w-count"><span class="big">{tasks.length}</span><span class="t">to do</span></div>
+      {tasks.slice(0, size === 'M' ? 3 : 2).map((t) => (
+        <label key={t.note.id + t.i} class="todo">
+          <input type="checkbox" disabled={edit} onChange={() => { toggleTask(t.note.id, t.i); toast('Done', { label: 'Undo', run: () => toggleTask(t.note.id, t.i) }); }} />
+          <span class="grow"><span class="one">{t.t}</span>{size === 'M' && <span class="m one">{t.note.title || 'New note'}</span>}</span>
+        </label>
+      ))}
+      {!tasks.length && <span class="m">Checklists in notes appear here</span>}
+    </div>
+  );
+}
+
+function WNotes({ s, size, edit }) {
+  const pinned = s.notes.filter((n) => n.pinned);
+  const list = [...pinned, ...[...s.notes].filter((n) => !n.pinned).sort((a, b) => (b.updated > a.updated ? 1 : -1))].slice(0, size === 'L' ? 6 : 3);
+  if (!list.length) return <div class="w-empty center"><span>No notes yet</span><button class="linkish" disabled={edit} onClick={() => makeNote()}>New note</button></div>;
+  return <div class={'w-tiles ' + size}>{list.map((n) => <NoteCard key={n.id} n={n} edit={edit} />)}</div>;
+}
+
+function WUnits({ s, setModal, edit }) {
+  return (
+    <div class="w-tiles M">
+      {s.units.slice(0, 2).map((u) => <UnitCard key={u.id} u={u} edit={edit} />)}
+      <button class="note-card new-card" disabled={edit} aria-label="New unit" onClick={() => setModal({ kind: 'units' })}><Icon d="plus" size={22} /></button>
+    </div>
+  );
+}
+
+function WUpnext({ s, size, setModal, edit }) {
+  const next = upNext(s, size === 'L' ? 7 : 3);
+  if (!next.length) return <div class="w-empty center"><span>Nothing scheduled</span><button class="linkish" disabled={edit} onClick={() => setModal({ kind: 'calendars' })}>Import a calendar</button></div>;
+  return (
+    <div class="w-list">
+      {next.map(({ key, date, u, d, e }) => (
+        <button key={key} class="w-row" disabled={!u || edit} onClick={() => u && ui({ unitId: u.id, view: d.slot.pt ? 'cal' : 'lesson', sel: d.slot.code })}>
+          <span class="bar" style={{ background: e ? e.color : 'var(--tint)' }} />
+          <span class="grow"><span class="t">{e ? e.title : d.slot.title}</span><span class="m">{dayLabel(date)}{e ? (e.time ? ', ' + clock(e.time) : '') : ', ' + u.course}</span></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const RENDER = { today: WToday, week: WWeek, progress: WProgress, todo: WTodo, notes: WNotes, units: WUnits, upnext: WUpnext };
+
+function Widget({ id, size, props, edit, setEdit, layout, setLayout, dragging, onDragStart }) {
+  const W = WIDGETS[id]; const R = RENDER[id];
+  const sizes = W.sizes;
+  const setSize = (z) => setLayout(layout.map(([i, sz]) => (i === id ? [i, z] : [i, sz])));
+  const remove = () => setLayout(layout.filter(([i]) => i !== id));
+  const hold = useHold((x, y) => openContext(x, y, [
+    ...sizes.map((z) => [SIZE_NAME[z], null, () => setSize(z), { checked: z === size, disabled: sizes.length < 2 }]), null,
+    ['Edit Home', 'pencil', () => setEdit(true)], null,
+    ['Remove widget', 'minus', remove, { destructive: true }]
+  ], W.name));
+  return (
+    <section data-w={id} class={'widget w-' + size + (edit ? ' editing' : '') + (dragging ? ' dragging' : '')} aria-label={W.name}
+      {...(edit ? { onPointerDown: (e) => { if (e.target.closest('.w-edit-btn')) return; onDragStart(e, id); } } : hold)}>
+      {id !== 'today' && id !== 'week' && <h2 class="w-label">{W.name}</h2>}
+      {id === 'week' && <h2 class="w-label">This week</h2>}
+      <R {...props} size={size} edit={edit} />
+      {edit && <button class="w-edit-btn w-remove" aria-label={'Remove ' + W.name} onClick={remove}><Icon d="minus" size={14} /></button>}
+      {edit && sizes.length > 1 && <button class="w-edit-btn w-size" aria-label={`${W.name} size: ${SIZE_NAME[size]}. Change size`} onClick={() => setSize(sizes[(sizes.indexOf(size) + 1) % sizes.length])}>{SIZE_NAME[size]}</button>}
+    </section>
+  );
+}
+
+export function HomeView({ s, setModal }) {
+  const [sheet, setSheet] = useState(null);
+  const [edit, setEdit] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [drag, setDrag] = useState(null);
+  const name = (s.settings.name || '').split(' ')[0];
+  const layout = (s.settings.home || DEFAULT_HOME).filter(([id]) => WIDGETS[id]);
+  const setLayout = (l) => setS({ home: l });
+  const missing = Object.keys(WIDGETS).filter((id) => !layout.some(([i]) => i === id));
+
+  // Drag to reorder while editing: the widget under your finger trades places with the one you hold.
+  const onDragStart = (e, id) => {
+    if (e.button > 0) return;
+    const x0 = e.clientX, y0 = e.clientY; let moved = false;
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+      moved = true; setDrag(id);
+      const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-w]')?.dataset.w;
+      if (over && over !== id) {
+        const cur = (getState().settings.home || DEFAULT_HOME).filter(([i]) => WIDGETS[i]);
+        const from = cur.findIndex(([i]) => i === id), to = cur.findIndex(([i]) => i === over);
+        if (from < 0 || to < 0) return;
+        const next = [...cur]; const [it] = next.splice(from, 1); next.splice(to, 0, it); setS({ home: next });
+      }
+    };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setDrag(null); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  };
+
+  const capture = (html, title) => {
+    const id = uid(); const t = new Date().toISOString();
+    update((x) => { x.notes.unshift({ id, title, html, notebook: x.notebooks[0].id, pinned: false, locked: null, created: t, updated: t }); }, { undoable: true });
+    toast('Saved to ' + s.notebooks[0].name, { label: 'Open', run: () => ui({ view: 'notes', noteId: id, notesFilter: 'all' }) });
+  };
+  const props = { s, setModal };
+
+  return (
+    <>
+    <div class="scroll">
+      <div class="home">
+        <header class="home-top">
+          <h1 class="h1">{greet()}{name ? `, ${name}` : ''}</h1>
+          {edit ? <>
+            {missing.length > 0 && <button class="btn ghost sm" onClick={() => setSheet('add')}><Icon d="plus" size={16} />Add widget</button>}
+            <button class="btn sm" onClick={() => setEdit(false)}>Done</button>
+          </> : <button class="linkish big" onClick={() => setEdit(true)}>Edit</button>}
+        </header>
+        <div class={'wgrid' + (edit ? ' editing' : '')}>
+          {layout.map(([id, size]) => <Widget key={id} id={id} size={WIDGETS[id].sizes.includes(size) ? size : WIDGETS[id].sizes[0]} props={props} edit={edit} setEdit={setEdit} layout={layout} setLayout={setLayout} dragging={drag === id} onDragStart={onDragStart} />)}
+          {edit && missing.length > 0 && <button class="widget w-S w-add" onClick={() => setSheet('add')}><Icon d="plus" size={24} /><span>Add widget</span></button>}
+        </div>
+        {!layout.length && !edit && <div class="empty"><span>Your Home is empty</span><button class="btn" onClick={() => setEdit(true)}>Add widgets</button></div>}
+      </div>
+    </div>
+
+      <div class="fab-wrap">
+        {menu && <Menu label="New" onClose={() => setMenu(false)} style={{ bottom: 72, right: 0 }} items={[
+          ['Note', 'compose', () => makeNote()],
+          ['Photo or scan', 'camera', async () => { const f = await pickFile('image/*', 'environment'); if (f) capture(await attach(f, 'Scan'), 'Photo'); }],
+          ['Sketch', 'pen', () => setSheet('sketch')],
+          ['Recording', 'waveform', () => setSheet('record')],
+          ['Dictation', 'mic', () => setSheet('dictate')]
+        ]} />}
+        <button class="fab" aria-label="New note or capture" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><Icon d="plus" size={26} /></button>
+      </div>
+
+      {sheet === 'add' && <Dialog title="Add a widget" onClose={() => setSheet(null)} width={480}>
+        <div class="rows">
+          {missing.map((id) => (
+            <div class="rowline" key={id}>
+              <span class="w-ico"><Icon d={WIDGETS[id].icon} size={20} /></span>
+              <span class="grow"><span style={{ fontWeight: 600 }}>{WIDGETS[id].name}</span><span class="note">{WIDGETS[id].about}</span></span>
+              <button class="btn sm" onClick={() => { setLayout([...layout, [id, WIDGETS[id].sizes[0]]]); setSheet(null); }}>Add</button>
+            </div>
+          ))}
+        </div>
+      </Dialog>}
+      {sheet === 'record' && <RecordSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); capture(h, 'Recording'); }} />}
+      {sheet === 'dictate' && <DictateSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); const first = h.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).slice(0, 6).join(' '); capture(h, first || 'Dictation'); }} />}
+      {sheet === 'sketch' && <SketchSheet onClose={() => setSheet(null)} onDone={(h) => { setSheet(null); capture(h, 'Sketch'); }} />}
+    </>
+  );
+}
+
+function NoteCard({ n, edit }) {
   const open = () => ui({ view: 'notes', noteId: n.id, notesFilter: 'all' });
   const hold = useHold((x, y) => openContext(x, y, noteMenu(n, open), n.title || 'New note'));
   return (
-    <button class="note-card" onClick={open} {...hold}>
+    <button class="note-card" disabled={edit} onClick={open} {...(edit ? {} : hold)}>
       <span class="nc-title">{n.pinned && <Icon d="pin" size={14} />}{n.locked && <Icon d="lock" size={14} />}<span>{n.title || 'New note'}</span></span>
       <span class="muted clamp">{n.locked ? 'Locked' : plain(n.html) || 'No text yet'}</span>
     </button>
   );
 }
 
-function UnitCard({ u }) {
+function UnitCard({ u, edit }) {
   const open = () => ui({ unitId: u.id, view: 'map' });
   const days = schedule(u).days.filter((d) => d.slot);
   const hold = useHold((x, y) => openContext(x, y, [
@@ -212,10 +321,10 @@ function UnitCard({ u }) {
     ['Delete', 'trash', () => { upd2((x2) => { trash2(x2, 'unit', u); x2.units = x2.units.filter((y2) => y2.id !== u.id); if (x2.ui.unitId === u.id) x2.ui.unitId = x2.units[0]?.id || null; }, { undoable: true }); toast('Unit moved to Recently deleted', { label: 'Undo', run: undo2 }); }, { destructive: true }]
   ], u.title));
   return (
-    <button class="note-card unit-card" onClick={open} {...hold}>
+    <button class="note-card unit-card" disabled={edit} onClick={open} {...(edit ? {} : hold)}>
       <span class="unit-num" aria-hidden="true">{u.num}</span>
       <span class="nc-title"><span>{u.title}</span></span>
-      <span class="muted" style={{ fontSize: 13 }}>{u.course}{days.length ? `, ${short(days[0].date).slice(4)} to ${short(days[days.length - 1].date).slice(4)}` : ''}</span>
+      <span class="muted one" style={{ fontSize: 13 }}>{u.course}</span>
     </button>
   );
 }

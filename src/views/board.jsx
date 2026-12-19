@@ -1,7 +1,8 @@
 // The unit map as an infinite whiteboard: pan with a finger, pinch to zoom, draw with Apple Pencil,
 // lasso to select, then move, duplicate or delete anything: cards, sticky notes, ink and pictures.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ui, updUnit, undo, redo, canUndo, canRedo } from '../store.js';
+import { ui, updUnit, undo, redo, canUndo, canRedo, settings as setS } from '../store.js';
+import { inkPath, inkColor, isHl, PEN_COLORS, HL_COLORS, PEN_DEFAULTS } from '../ink.js';
 import { Icon, toast, openContext } from '../ui.jsx';
 import { STAGES, uid, blankLesson } from '../model.js';
 import { fileUrl, saveFile, recognize } from '../files.js';
@@ -28,6 +29,9 @@ function BoardImage({ img, sel, offset, onDown, onResize }) {
 
 export function BoardView({ s, unit }) {
   const tool = s.ui.tool || 'select';
+  const pen = { ...PEN_DEFAULTS, ...(s.settings.pen || {}) };
+  const setPen = (patch) => setS({ pen: { ...pen, ...patch } });
+  const [penPop, setPenPop] = useState(null);
   const ubd = s.settings.ubd, lefty = s.settings.lefty;
   const [cam, setCam] = useState(unit.cam || { x: 0, y: 0, z: 1 });
   const [sel, setSelRaw] = useState(new Set());
@@ -66,7 +70,11 @@ export function BoardView({ s, unit }) {
 
   const inkTool = tool === 'pen' || tool === 'hl' || tool === 'erase';
   const isPen = (e) => e.pointerType === 'pen' && (seenPen.current = true);
-  const drawWith = (e) => (tool === 'pen' || tool === 'hl') ? (e.pointerType === 'pen' || !seenPen.current) : (e.pointerType === 'pen' && tool === 'select');
+  // Apple Pencil always draws. A finger draws only if you allow it (or before a Pencil has been seen, on Automatic);
+  // otherwise a finger pans and pinches, so your palm and fingers never leave marks.
+  const fingerDraws = () => pen.finger === 'on' || (pen.finger === 'auto' && !seenPen.current);
+  const drawWith = (e) => (tool === 'pen' || tool === 'hl') ? (e.pointerType === 'pen' || e.pointerType === 'mouse' || fingerDraws()) : (e.pointerType === 'pen' && tool === 'select');
+  const pt = (e) => { const p = world(e.clientX, e.clientY); return e.pointerType === 'pen' ? [p[0], p[1], Math.round((e.pressure || 0.5) * 100) / 100] : p; };
   const has = (t, id) => sel.has(key(t, id));
   const hitStroke = ([x, y]) => [...unit.ink].reverse().find((k) => k.pts.some(([a, b]) => Math.hypot(a - x, b - y) < 10 / cam.z + k.w / 2));
 
@@ -119,8 +127,9 @@ export function BoardView({ s, unit }) {
     }
     const objEl = e.target.closest('[data-obj]');
     const p = world(e.clientX, e.clientY);
-    if (tool === 'erase' && (e.pointerType === 'pen' || !seenPen.current)) { eraseAt(p); setStroke({ erase: true }); return; }
-    if (drawWith(e)) { setStroke({ tool: tool === 'hl' ? 'hl' : 'pen', pts: [p] }); return; }
+    if (penPop) setPenPop(null);
+    if (tool === 'erase' && (e.pointerType === 'pen' || e.pointerType === 'mouse' || fingerDraws())) { eraseAt(p); setStroke({ erase: true }); return; }
+    if (drawWith(e)) { setStroke({ tool: tool === 'hl' ? 'hl' : (tool === 'select' ? 'pen' : 'pen'), pts: [pt(e)], p: e.pointerType === 'pen' }); return; }
     if (tool === 'lasso' && (e.pointerType === 'pen' || !seenPen.current || e.pointerType === 'mouse')) { setLasso([p]); return; }
     if (objEl && (tool === 'select' || tool === 'link')) { if (tool === 'select' && e.button === 0) { const k = objEl.dataset.obj; startHold(e, sel.has(k) ? sel : new Set([k])); } objDown(e, objEl.dataset.obj, p); return; }
     if (tool === 'select') {
@@ -147,9 +156,9 @@ export function BoardView({ s, unit }) {
       return;
     }
     const p = world(e.clientX, e.clientY);
-    if (stroke) { if (stroke.erase) { eraseAt(p); return; } const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; setStroke((st) => ({ ...st, pts: [...st.pts, ...evs.map((ev) => world(ev.clientX, ev.clientY))] })); return; }
+    if (stroke) { if (stroke.erase) { eraseAt(p); return; } const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; setStroke((st) => ({ ...st, pts: [...st.pts, ...evs.map(pt)] })); return; }
     if (lasso) { setLasso((l) => [...l, p]); return; }
-    if (drag?.resize) { const dx = p[0] - drag.start[0]; const w = Math.max(60, drag.w0 + dx); setDrag({ ...drag, w, h: w * drag.h0 / drag.w0, moved: true }); return; }
+    if (drag?.resize) { const dx = p[0] - drag.start[0], dy = p[1] - drag.start[1]; if (drag.kind === 'card') setDrag({ ...drag, w: Math.round(Math.max(120, Math.min(560, drag.w0 + dx))), h: Math.round(Math.max(56, Math.min(480, drag.h0 + dy))), moved: true }); else { const w = Math.max(60, drag.w0 + dx); setDrag({ ...drag, w, h: w * drag.h0 / drag.w0, moved: true }); } return; }
     if (drag) { const dx = p[0] - drag.start[0], dy = p[1] - drag.start[1]; setDrag({ ...drag, dx, dy, moved: drag.moved || Math.hypot(dx, dy) * cam.z > 5 }); return; }
     if (pan.current) { const P = pan.current; const dx = e.clientX - P.start[0], dy = e.clientY - P.start[1]; if (Math.hypot(dx, dy) > 4) { P.tap = false; P.tapInk = null; } setCam({ ...P.cam, x: P.cam.x + dx, y: P.cam.y + dy }); }
   };
@@ -159,8 +168,9 @@ export function BoardView({ s, unit }) {
     cancelHold();
     if (pinch.current) { if (ptrs.current.size < 2) pinch.current = null; return; }
     if (stroke && !stroke.erase && stroke.pts.length > 1) {
-      const color = stroke.tool === 'hl' ? 'hl' : 'ink';
-      updUnit((u) => u.ink.push({ id: uid(), color, w: stroke.tool === 'hl' ? 14 : 2.5, pts: stroke.pts.filter((_, i) => i % 2 === 0 || i === stroke.pts.length - 1).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]) }), { undoable: true });
+      const hl = stroke.tool === 'hl', r1 = (v) => Math.round(v * 10) / 10;
+      updUnit((u) => u.ink.push({ id: uid(), tool: stroke.tool, color: hl ? pen.hlColor : pen.color, w: hl ? pen.hlSize : pen.size, st: pen.stability, p: !!stroke.p && pen.pressure,
+        pts: stroke.pts.map(([x, y, pr]) => (pr == null ? [r1(x), r1(y)] : [r1(x), r1(y), pr])) }), { undoable: true });
     }
     setStroke(null);
     if (lasso) { selectInside(lasso); setLasso(null); return; }
@@ -201,7 +211,7 @@ export function BoardView({ s, unit }) {
   const startDrag = (keys, p, tapped) => setDrag({ keys, start: p, dx: 0, dy: 0, moved: false, tapped });
   const endDrag = () => {
     const d = drag; setDrag(null);
-    if (d.resize) { if (d.moved) updUnit((u) => { const im = u.images.find((x) => x.id === d.id); im.w = Math.round(d.w); im.h = Math.round(d.h); }, { undoable: true }); return; }
+    if (d.resize) { if (d.moved) updUnit((u) => { const o = d.kind === 'card' ? u.items.find((x) => x.id === d.id) : u.images.find((x) => x.id === d.id); o.w = Math.round(d.w); o.h = Math.round(d.h); }, { undoable: true }); return; }
     if (!d.moved) {
       const [type, id] = (d.tapped || '').split(/:(.+)/);
       if (type === 'card') ui({ sel: id, insp: true, ins: 'details' });
@@ -213,7 +223,7 @@ export function BoardView({ s, unit }) {
         const [type, id] = k.split(/:(.+)/);
         const o = type === 'card' ? u.items.find((i) => i.id === id) : type === 'sticky' ? u.stickies.find((i) => i.id === id) : type === 'img' ? u.images.find((i) => i.id === id) : null;
         if (o) { o.x += dx; o.y += dy; if (type === 'card') o.stage = stageAt(o.y + 20); }
-        if (type === 'ink') { const st = u.ink.find((i) => i.id === id); if (st) st.pts = st.pts.map(([x, y]) => [x + dx, y + dy]); }
+        if (type === 'ink') { const st = u.ink.find((i) => i.id === id); if (st) st.pts = st.pts.map(([x, y, ...r]) => [x + dx, y + dy, ...r]); }
       }
     }, { undoable: true });
   };
@@ -251,7 +261,7 @@ export function BoardView({ s, unit }) {
         const [type, id] = k.split(/:(.+)/);
         if (type === 'sticky') { const o = u.stickies.find((i) => i.id === id); const c = { ...o, id: uid(), x: o.x + 24, y: o.y + 24 }; u.stickies.push(c); out.add(key('sticky', c.id)); }
         if (type === 'img') { const o = u.images.find((i) => i.id === id); const c = { ...o, id: uid(), x: o.x + 24, y: o.y + 24 }; u.images.push(c); out.add(key('img', c.id)); }
-        if (type === 'ink') { const o = u.ink.find((i) => i.id === id); const c = { ...o, id: uid(), pts: o.pts.map(([x, y]) => [x + 24, y + 24]) }; u.ink.push(c); out.add(key('ink', c.id)); }
+        if (type === 'ink') { const o = u.ink.find((i) => i.id === id); const c = { ...o, id: uid(), pts: o.pts.map(([x, y, ...r]) => [x + 24, y + 24, ...r]) }; u.ink.push(c); out.add(key('ink', c.id)); }
         if (type === 'card') {
           const o = u.items.find((i) => i.id === id); const lesson = /^L\d+$/.test(o.code);
           let code; if (lesson) code = 'L' + (Math.max(0, ...u.items.filter((i) => /^L\d+$/.test(i.code)).map((i) => +i.code.slice(1))) + 1); else { let n = 1; while (u.items.some((i) => i.code === 'C' + n)) n++; code = 'C' + n; }
@@ -291,7 +301,7 @@ export function BoardView({ s, unit }) {
   const byId = Object.fromEntries(unit.items.map((i) => [i.id, i]));
   const pos = (it) => { const o = off('card', it.id); return { x: it.x + o[0], y: it.y + o[1] }; };
   const vis = { left: -cam.x / cam.z };
-  const grid = 24 * cam.z;
+  let grid = 24 * cam.z; while (grid < 16) grid *= 2; while (grid > 48) grid /= 2; // dots stay evenly spaced at any zoom
 
   return (
     <>
@@ -302,26 +312,27 @@ export function BoardView({ s, unit }) {
           {[1, 2, 3].map((n) => (
             <div key={n} aria-hidden="true">
               <div style={{ position: 'absolute', left: -SPAN, width: SPAN * 2, top: BANDS[n] - 8, borderTop: '1px solid var(--rule)' }} />
-              <span style={{ position: 'absolute', left: vis.left + 16 / cam.z, top: BANDS[n] - 30, fontSize: 12, fontWeight: 600, color: 'var(--muted)', background: 'var(--bg)', padding: '2px 6px 2px 0', whiteSpace: 'nowrap' }}><span style={{ fontWeight: 300, fontSize: 16, marginRight: 6 }}>{n}</span>{STAGES[n]}</span>
+              <span style={{ position: 'absolute', left: vis.left + 16 / cam.z, top: BANDS[n] - 8 - 24 / cam.z, fontSize: 13 / cam.z, fontWeight: 600, color: 'var(--muted)', background: 'var(--bg)', padding: `${2 / cam.z}px ${6 / cam.z}px ${2 / cam.z}px 0`, whiteSpace: 'nowrap', lineHeight: 1.3 }}><span style={{ fontWeight: 300, fontSize: 17 / cam.z, marginRight: 6 / cam.z }}>{n}</span>{STAGES[n]}</span>
             </div>
           ))}
           <svg width="1" height="1" style={{ position: 'absolute', overflow: 'visible', pointerEvents: 'none' }} aria-hidden="true">
             {unit.links.map(([a, b]) => {
               const A = byId[a], B = byId[b]; if (!A || !B) return null;
               const pa = pos(A), pb = pos(B); const top = pa.y <= pb.y ? [pa, A, pb, B] : [pb, B, pa, A];
-              return <line key={a + b} x1={top[0].x + top[1].w / 2} y1={top[0].y + 64} x2={top[2].x + top[3].w / 2} y2={top[2].y} stroke="var(--line)" stroke-width="1.5" />;
+              return <line key={a + b} x1={top[0].x + top[1].w / 2} y1={top[0].y + (top[1].h || 64)} x2={top[2].x + top[3].w / 2} y2={top[2].y} stroke="var(--line)" stroke-width="1.5" />;
             })}
           </svg>
           {(unit.images || []).map((im) => <BoardImage key={im.id} img={drag?.resize && drag.id === im.id ? { ...im, w: drag.w, h: drag.h } : im} sel={has('img', im.id)} offset={off('img', im.id)}
             onDown={() => {}} onResize={(e) => { e.stopPropagation(); vp.current.setPointerCapture(e.pointerId); ptrs.current.set(e.pointerId, [e.clientX, e.clientY]); setDrag({ resize: true, id: im.id, w0: im.w, h0: im.h, w: im.w, h: im.h, start: world(e.clientX, e.clientY), moved: false }); }} />)}
           {unit.items.map((it) => {
             const p = pos(it); const focal = it.code === 'Q1'; const on = has('card', it.id) || s.ui.sel === it.id;
+            const rz = drag?.resize && drag.kind === 'card' && drag.id === it.id; const cw = rz ? drag.w : it.w, ch = rz ? drag.h : it.h;
             const bg = focal ? 'var(--acc)' : 'var(--card)', fg = focal ? 'var(--onAcc)' : 'var(--text)';
             const dims = [it.sep && 'practice', it.dci && 'core idea', it.ccc && 'crosscutting concept'].filter(Boolean);
             return (
               <div key={it.id} data-obj={key('card', it.id)} role="button" tabIndex={0} aria-label={`${it.title}. ${STAGES[it.stage]}. ${dims.length ? 'Has ' + dims.join(', ') : 'No standards parts yet'}`} aria-pressed={String(on)}
                 onKeyDown={(e) => e.key === 'Enter' && ui({ sel: it.id, insp: true, ins: 'details' })}
-                class="card-obj" style={{ left: p.x, top: p.y, width: it.w, background: bg, color: fg, borderColor: on || linkFrom === it.id ? 'var(--acc2)' : 'transparent', boxShadow: drag?.keys?.has(key('card', it.id)) && drag.moved ? '0 12px 32px rgba(0,0,0,.25)' : 'none' }}>
+                class="card-obj" style={{ left: p.x, top: p.y, width: cw, minHeight: ch || undefined, background: bg, color: fg, borderColor: on || linkFrom === it.id ? 'var(--acc2)' : 'transparent', boxShadow: drag?.keys?.has(key('card', it.id)) && drag.moved ? '0 12px 32px rgba(0,0,0,.25)' : 'none' }}>
                 <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                   <span style={{ fontWeight: 600, fontSize: focal ? 19 : it.stage === 3 ? 13 : 15, lineHeight: 1.2, letterSpacing: '-0.015em' }}>{it.title}</span>
                   {ubd && <span class="mono" style={{ fontSize: 11, opacity: focal ? 1 : 0.6, flex: 'none' }}>{it.code}</span>}
@@ -329,6 +340,7 @@ export function BoardView({ s, unit }) {
                 <span style={{ display: 'flex', gap: 4, marginTop: 'auto' }} aria-hidden="true">
                   {[['sep', 'var(--B)'], ['dci', 'var(--O)'], ['ccc', 'var(--G)']].map(([k, c]) => <span key={k} style={{ flex: 1, height: 3, borderRadius: 2, background: it[k] ? (focal ? fg : c) : focal ? 'rgba(127,127,127,.35)' : 'var(--off)' }} />)}
                 </span>
+                {has('card', it.id) && sel.size === 1 && !quiet && <span class="rz-handle" role="button" aria-label={'Resize ' + it.title} onPointerDown={(e) => { e.stopPropagation(); if (e.button > 0) return; vp.current.setPointerCapture(e.pointerId); ptrs.current.set(e.pointerId, [e.clientX, e.clientY]); const el = e.currentTarget.parentElement; setDrag({ resize: true, kind: 'card', id: it.id, w0: it.w, h0: it.h || el.offsetHeight, w: it.w, h: it.h || el.offsetHeight, start: world(e.clientX, e.clientY), moved: false }); }} />}
               </div>
             );
           })}
@@ -342,19 +354,22 @@ export function BoardView({ s, unit }) {
               </div>
             );
           })}
-          <svg width="1" height="1" style={{ position: 'absolute', overflow: 'visible', pointerEvents: 'none', zIndex: 4 }} aria-hidden="true">
-            {[...unit.ink, ...(stroke && !stroke.erase ? [{ id: 'live', color: stroke.tool === 'hl' ? 'hl' : 'ink', w: stroke.tool === 'hl' ? 14 : 2.5, pts: stroke.pts }] : [])].map((k) => {
-              const o = off('ink', k.id); const on = has('ink', k.id);
+        </div>
+        {/* Ink sits in its own full-size layer, drawn at the screen's resolution, so it stays sharp at any zoom */}
+        <svg class="ink-layer" aria-hidden="true">
+          <g transform={`translate(${cam.x} ${cam.y}) scale(${cam.z})`}>
+            {[...unit.ink, ...(stroke && !stroke.erase ? [{ id: 'live', tool: stroke.tool, color: stroke.tool === 'hl' ? pen.hlColor : pen.color, w: stroke.tool === 'hl' ? pen.hlSize : pen.size, st: pen.stability, p: !!stroke.p && pen.pressure, pts: stroke.pts }] : [])].map((k) => {
+              const o = off('ink', k.id); const on = has('ink', k.id); const d = inkPath(k, k.id === 'live');
               return (
                 <g key={k.id} transform={`translate(${o[0]} ${o[1]})`}>
-                  {on && <path d={path(k.pts)} fill="none" stroke="var(--acc2)" stroke-opacity=".45" stroke-width={k.w + 10} stroke-linecap="round" stroke-linejoin="round" />}
-                  <path d={path(k.pts)} fill="none" stroke={k.color === 'hl' ? 'var(--hl)' : 'var(--ink)'} stroke-width={k.w} stroke-linecap="round" stroke-linejoin="round" />
+                  {on && <path d={d} fill="none" stroke="var(--acc2)" stroke-opacity=".55" stroke-width={10 / cam.z} stroke-linejoin="round" />}
+                  <path d={d} fill={inkColor(k)} fill-opacity={isHl(k) ? 0.4 : 1} />
                 </g>
               );
             })}
             {lasso && <path d={path(lasso) + 'Z'} fill="var(--acc2)" fill-opacity=".08" stroke="var(--text)" stroke-width={1.5 / cam.z} stroke-dasharray={`${6 / cam.z} ${5 / cam.z}`} />}
-          </svg>
-        </div>
+          </g>
+        </svg>
       </div>
 
       {sel.size > 0 && !quiet && (
@@ -374,8 +389,11 @@ export function BoardView({ s, unit }) {
         <button class="ib" aria-label="Redo" disabled={!canRedo()} style={{ opacity: canRedo() ? 1 : 0.4 }} onClick={redo}><Icon d="redo" size={18} /></button>
       </div>
       <div class="float toolbar glass" role="toolbar" aria-label="Whiteboard tools" style={{ bottom: 16, left: '50%', transform: 'translateX(-50%)' }}>
-        {TOOLS.map((x, i) => x ? <button key={x[0]} class={'tb' + (x[0] === 'pen' ? ' ink' : '')} aria-label={x[1]} title={x[1]} aria-pressed={String(tool === x[0])} onClick={() => { ui({ tool: x[0] }); setLinkFrom(null); }}><Icon d={x[2]} size={18} /></button> : <span key={i} class="sep" />)}
+        {TOOLS.map((x, i) => x ? <button key={x[0]} class={'tb' + (x[0] === 'pen' ? ' ink' : '')} aria-label={(x[0] === 'pen' || x[0] === 'hl') && tool === x[0] ? x[1] + ' settings' : x[1]} title={x[1]} aria-pressed={String(tool === x[0])} aria-expanded={x[0] === 'pen' || x[0] === 'hl' ? String(penPop === x[0]) : undefined}
+          onClick={() => { if ((x[0] === 'pen' || x[0] === 'hl') && tool === x[0]) { setPenPop(penPop === x[0] ? null : x[0]); return; } setPenPop(null); ui({ tool: x[0] }); setLinkFrom(null); }}>
+          <Icon d={x[2]} size={18} />{(x[0] === 'pen' || x[0] === 'hl') && <span class="tb-swatch" style={{ background: inkColor({ color: x[0] === 'pen' ? pen.color : pen.hlColor }) }} />}</button> : <span key={i} class="sep" />)}
       </div>
+      {penPop && <PenSettings kind={penPop} pen={pen} setPen={setPen} onClose={() => setPenPop(null)} />}
       <div class="float vgroup glass" role="group" aria-label="Zoom" style={{ bottom: 16, [lefty ? 'left' : 'right']: 16 }}>
         <button class="ib" aria-label="Zoom in" onClick={() => { const r = vp.current.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, cam.z * 1.2); }}><Icon d="plus" size={18} /></button>
         <button class="ib" aria-label="Zoom out" onClick={() => { const r = vp.current.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, cam.z / 1.2); }}><Icon d="minus" size={18} /></button>
@@ -383,5 +401,27 @@ export function BoardView({ s, unit }) {
       </div>
       <span class="sr" aria-live="polite">{Math.round(cam.z * 100)}% zoom</span>
     </>
+  );
+}
+
+// Pen and highlighter settings: color, thickness, stability and pressure, with a live sample.
+function PenSettings({ kind, pen, setPen, onClose }) {
+  const hl = kind === 'hl';
+  useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  const colors = hl ? HL_COLORS : PEN_COLORS;
+  const cur = hl ? pen.hlColor : pen.color, size = hl ? pen.hlSize : pen.size;
+  const sample = { id: 'sample', tool: kind, color: cur, w: size, st: pen.stability, p: !hl && pen.pressure, pts: Array.from({ length: 40 }, (_, i) => [12 + i * 5.6, 28 + Math.sin(i / 6) * 12, hl ? 0.5 : 0.25 + 0.65 * Math.sin((i / 39) * Math.PI)]) };
+  return (
+    <div class="float glass pen-pop pop-in" role="dialog" aria-label={hl ? 'Highlighter settings' : 'Pen settings'}>
+      <svg class="pen-sample" viewBox="0 0 248 56" aria-hidden="true"><path d={inkPath(sample, true)} fill={inkColor(sample)} fill-opacity={hl ? 0.4 : 1} /></svg>
+      <div class="swatches" role="radiogroup" aria-label="Color">
+        {colors.map(([c, n]) => <button key={c} role="radio" aria-label={n} aria-checked={String(cur === c)} style={{ background: inkColor({ color: c }) }} onClick={() => setPen(hl ? { hlColor: c } : { color: c })} />)}
+      </div>
+      <label class="slider-row"><span>Thickness</span><input type="range" min={hl ? 8 : 1} max={hl ? 36 : 14} step="0.5" value={size} onInput={(e) => setPen(hl ? { hlSize: +e.currentTarget.value } : { size: +e.currentTarget.value })} /><span class="num">{size}</span></label>
+      {!hl && <>
+        <label class="slider-row"><span>Stability</span><input type="range" min="0" max="0.9" step="0.05" value={pen.stability} onInput={(e) => setPen({ stability: +e.currentTarget.value })} /><span class="num">{Math.round(pen.stability * 100)}</span></label>
+        <label class="slider-row"><span>Pressure</span><span style={{ flex: 1 }} /><button class="switch" role="switch" aria-checked={String(pen.pressure)} aria-label="Pressure changes thickness" onClick={() => setPen({ pressure: !pen.pressure })}><span /></button></label>
+      </>}
+    </div>
   );
 }

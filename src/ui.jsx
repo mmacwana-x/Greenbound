@@ -80,7 +80,8 @@ export function useHold(onHold, ms = 450) {
   const clear = () => { clearTimeout(t.current); t.current = null; el.current?.classList.remove('holding'); };
   return {
     onPointerDown: (e) => {
-      if (e.button > 0) return;
+      if (e.button > 0 || e.__held) return;
+      e.__held = true; // the innermost holdable item wins, never its container too
       fired.current = false; at.current = [e.clientX, e.clientY]; el.current = e.currentTarget;
       el.current.classList.add('holding');
       t.current = setTimeout(() => { t.current = null; fired.current = true; el.current?.classList.remove('holding'); onHold(at.current[0], at.current[1]); }, ms);
@@ -88,7 +89,7 @@ export function useHold(onHold, ms = 450) {
     onPointerMove: (e) => { if (t.current && Math.hypot(e.clientX - at.current[0], e.clientY - at.current[1]) > 8) clear(); },
     onPointerUp: clear, onPointerCancel: clear, onPointerLeave: clear,
     onClickCapture: (e) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false; } },
-    onContextMenu: (e) => { e.preventDefault(); if (fired.current) return; clear(); fired.current = true; onHold(e.clientX, e.clientY); setTimeout(() => { fired.current = false; }, 400); }
+    onContextMenu: (e) => { e.preventDefault(); if (fired.current || e.__held) return; e.__held = true; clear(); fired.current = true; onHold(e.clientX, e.clientY); setTimeout(() => { fired.current = false; }, 400); }
   };
 }
 

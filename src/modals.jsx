@@ -7,6 +7,7 @@ import { plain, tagsOf, blankUnit, UNIT_TEMPLATES } from './model.js';
 import { PasscodeSheet, makeNote } from './views/notes.jsx';
 import * as lock from './lock.js';
 import { PALETTES } from './theme.js';
+import { PEN_DEFAULTS } from './ink.js';
 import { uid, kindOf, STAGES } from './model.js';
 import { text, download, icsFor, mailto, lessonText, lessonItems } from './util.js';
 import { unitText, FONTS } from './shell.jsx';
@@ -26,7 +27,7 @@ export function Modals(props) {
 }
 
 /* ---------- Settings ---------- */
-const TABS = [['general', 'General', 'person'], ['appearance', 'Appearance', 'appearance'], ['access', 'Accessibility', 'access'], ['planning', 'Planning', 'book'], ['connect', 'Connections', 'plug'], ['privacy', 'Privacy', 'lock'], ['claude', 'Claude', 'sparkle']];
+const TABS = [['general', 'General', 'person'], ['appearance', 'Appearance', 'appearance'], ['access', 'Accessibility', 'access'], ['pencil', 'Apple Pencil', 'pen'], ['planning', 'Planning', 'book'], ['connect', 'Connections', 'plug'], ['privacy', 'Privacy', 'lock'], ['claude', 'Claude', 'sparkle']];
 const Row = ({ name, note, children }) => (
   <div class="rowline" style={{ minHeight: 64 }}>
     <span class="grow"><span style={{ fontWeight: 600 }}>{name}</span>{note && <span class="note">{note}</span>}</span>{children}
@@ -95,6 +96,15 @@ function Settings({ s, modal, close, setModal }) {
               <Row name="Reduce motion" note="Fades instead of slides."><Switch on={st.motion} onChange={(v) => setS({ motion: v })} label="Reduce motion" /></Row>
               <Row name="Left-handed layout" note="Swaps the sidebars and board controls."><Switch on={st.lefty} onChange={(v) => setS({ lefty: v })} label="Left-handed layout" /></Row>
             </div>}
+            {tab === 'pencil' && (() => { const pen = { ...PEN_DEFAULTS, ...(st.pen || {}) }; const setPen = (patch) => setS({ pen: { ...pen, ...patch } }); return <div class="rows">
+              <Row name="Drawing on the board" note={pen.finger === 'off' ? 'Only Apple Pencil draws. Fingers pan and zoom.' : pen.finger === 'on' ? 'Pencil and finger both draw. Use two fingers to pan.' : 'Pencil only, once Greenbound sees your Pencil.'}>
+                <div class="seg" role="radiogroup" aria-label="What draws">{[['auto', 'Automatic'], ['off', 'Pencil only'], ['on', 'Finger too']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(pen.finger === k)} onClick={() => setPen({ finger: k })}>{n}</button>)}</div>
+              </Row>
+              <Row name="Pressure" note="Press harder for a thicker line."><Switch on={pen.pressure} onChange={(v) => setPen({ pressure: v })} label="Pressure" /></Row>
+              <Row name="Thickness" note="Pen size on the board."><label class="num-field"><input type="range" min="1" max="14" step="0.5" value={pen.size} onInput={(e) => setPen({ size: +e.currentTarget.value })} style={{ width: 140, accentColor: 'var(--tint)' }} aria-label="Pen thickness" />{pen.size}</label></Row>
+              <Row name="Stability" note="Smooths shaky lines. Higher feels steadier, lower follows exactly."><label class="num-field"><input type="range" min="0" max="0.9" step="0.05" value={pen.stability} onInput={(e) => setPen({ stability: +e.currentTarget.value })} style={{ width: 140, accentColor: 'var(--tint)' }} aria-label="Stability" />{Math.round(pen.stability * 100)}</label></Row>
+              <Row name="Scribble" note="Write with Pencil in any text field. Turn it on in iPad Settings › Apple Pencil." />
+            </div>; })()}
             {tab === 'planning' && <div class="rows">
               <Row name="Backward design labels" note="Codes like Q1 and PT on cards."><Switch on={st.ubd} onChange={(v) => setS({ ubd: v })} label="Backward design labels" /></Row>
               {[['ngss', 'NGSS'], ['steels', 'PA STEELS'], ['math', 'Common Core Math'], ['ela', 'Common Core ELA and Literacy'], ['c3', 'C3 Social Studies']].map(([k, n]) => (
