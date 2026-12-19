@@ -4,7 +4,7 @@ import { getStroke } from 'perfect-freehand';
 
 export const PEN_COLORS = [['ink', 'Pen ink'], ['#141415', 'Black'], ['#F4F1EA', 'White'], ['#2E6FA8', 'Blue'], ['#C0392B', 'Red'], ['#1F7A4D', 'Green'], ['#D0833A', 'Orange'], ['#7A5BB8', 'Purple']];
 export const HL_COLORS = [['hl', 'Yellow'], ['#7BD389', 'Green'], ['#F59BC0', 'Pink'], ['#7CC4F2', 'Blue']];
-export const PEN_DEFAULTS = { color: 'ink', size: 3, stability: 0.5, pressure: true, hlColor: 'hl', hlSize: 16, finger: 'auto' };
+export const PEN_DEFAULTS = { color: 'ink', size: 4, stability: 0.5, pressure: true, hlColor: 'hl', hlSize: 16, finger: 'auto' };
 
 export const isHl = (k) => k.tool === 'hl' || k.color === 'hl' || HL_COLORS.some(([c]) => c === k.color && k.tool !== 'pen');
 export const inkColor = (k) => (k.color === 'ink' ? 'var(--ink)' : k.color === 'hl' ? '#EFC000' : k.color || 'var(--ink)');
@@ -24,8 +24,10 @@ export function inkPath(k, live = false) {
   if (!live && cache.has(k.pts)) return cache.get(k.pts);
   const hl = isHl(k);
   const pressure = !hl && k.p && k.pressure !== false;
-  const outline = getStroke(k.pts, {
-    size: k.w, thinning: hl ? 0 : pressure ? 0.5 : 0.1, smoothing: 0.7,
+  // Light Pencil pressure can thin a line below a pixel, where it breaks into dashes; keep a floor.
+  const pts = pressure ? k.pts.map(([x, y, p]) => [x, y, 0.3 + 0.7 * (p ?? 0.5)]) : k.pts;
+  const outline = getStroke(pts, {
+    size: k.w, thinning: hl ? 0 : pressure ? 0.42 : 0.1, smoothing: 0.7,
     streamline: Math.min(0.9, (k.st ?? 0.5) + 0.1), simulatePressure: false, last: !live,
     easing: (t) => Math.sin((t * Math.PI) / 2),
     start: { cap: true }, end: { cap: true }

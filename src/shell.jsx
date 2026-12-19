@@ -62,6 +62,12 @@ export function App() {
   const dir = order(view) >= order(prevView.current) ? 1 : -1;
   useEffect(() => { prevView.current = view; }, [view]);
   const vars = { ...themeVars(t), '--ui-font': FONTS[st.uiFont] || FONTS.inter, '--doc-font': st.uiFont === 'atkinson' ? FONTS.atkinson : (FONTS[st.docFont] || FONTS.inter), '--zoom': [1, 1.12, 1.25, 1.4][st.scale || 0], '--dir': dir };
+  // Paint behind the app (and the status bar) in the theme's own color, so overscroll never shows white.
+  useEffect(() => {
+    const c = vars['--chrome']; if (!c) return;
+    document.documentElement.style.background = c; document.body.style.background = c;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
+  }, [vars['--chrome']]);
   const ctx = { s, unit, t, P, dark, setModal, setPop, setPresent };
   const needsUnit = UNIT_VIEWS.includes(view) && !unit;
   const showRail = s.ui.rail && view !== 'home' && !(UNIT_VIEWS.includes(view) && !unit);

@@ -372,7 +372,8 @@ export function BoardView({ s, unit }) {
               return (
                 <g key={k.id} transform={`translate(${o[0]} ${o[1]})`}>
                   {on && <path d={d} fill="none" stroke="var(--acc2)" stroke-opacity=".55" stroke-width={10 / cam.z} stroke-linejoin="round" />}
-                  <path d={d} fill={inkColor(k)} fill-opacity={isHl(k) ? 0.4 : 1} />
+                  {/* A hairline stroke of the same ink seals any pinch in the outline, so lines never look dashed */}
+                  <path d={d} fill={inkColor(k)} fill-opacity={isHl(k) ? 0.4 : 1} stroke={isHl(k) ? 'none' : inkColor(k)} stroke-width={isHl(k) ? 0 : Math.max(0.6, 1 / cam.z)} stroke-linejoin="round" />
                 </g>
               );
             })}

@@ -78,7 +78,7 @@ function todayData(s) {
   return { now, items, next };
 }
 
-function WToday({ s, size, edit }) {
+function WToday({ s, size, edit, setModal }) {
   const { now, items, next } = todayData(s);
   const open = items.find((x) => x.go)?.go || (next && (() => ui({ unitId: next.u.id, view: next.d.slot.pt ? 'cal' : 'lesson', sel: next.d.slot.code })));
   const list = items.slice(0, size === 'L' ? 3 : 2);
@@ -91,6 +91,10 @@ function WToday({ s, size, edit }) {
         ))}
         {!list.length && <>
           <span class="m">Nothing today</span>
+          {!next && <div class="w-starts">
+            {!s.units.length && <button class="w-start" disabled={edit} onClick={() => setModal({ kind: 'units' })}><Icon d="map" size={20} /><span>Start a unit</span></button>}
+            {!s.calendars.length && <button class="w-start" disabled={edit} onClick={() => setModal({ kind: 'calendars' })}><Icon d="cal" size={20} /><span>Import a calendar</span></button>}
+          </div>}
           {next && <button class="w-row" disabled={edit} onClick={open}><span class="bar" style={{ background: 'var(--tint)' }} /><span class="grow"><span class="t">{next.d.slot.title}</span><span class="m">Next, {dayLabel(next.date)}</span></span></button>}
         </>}
       </div>
@@ -148,7 +152,8 @@ function WTodo({ s, size, edit }) {
   const tasks = openTasks(s);
   return (
     <div class={'w-todo ' + size}>
-      <div class="w-count"><span class="big">{tasks.length}</span><span class="t">to do</span></div>
+      {tasks.length ? <div class="w-count"><span class="big">{tasks.length}</span><span class="t">to do</span></div>
+        : <div class="w-clear"><span class="w-clear-ico"><Icon d="check" size={22} /></span><span class="t">All clear</span></div>}
       <div class="w-todo-list">
       {tasks.slice(0, size === 'M' ? 3 : 2).map((t) => (
         <label key={t.note.id + t.i} class="todo">
@@ -156,7 +161,7 @@ function WTodo({ s, size, edit }) {
           <span class="grow"><span class="one">{t.t}</span>{size === 'M' && <span class="m one">{t.note.title || 'New note'}</span>}</span>
         </label>
       ))}
-      {!tasks.length && <span class="m">Checklists in notes appear here</span>}
+      {!tasks.length && <span class="m">Checklists from your notes land here.</span>}
       </div>
     </div>
   );

@@ -19,7 +19,12 @@
 :root { --r-sm: 10px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-2xl: 28px; }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-body { background: var(--chrome); color: var(--text); font-family: var(--ui-font); font-size: 15px; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+/* The page never scrolls or bounces: the app fills the whole screen, home-indicator area included,
+   and the color behind it matches the theme (set from the app), so no white ever shows. */
+html, body { overflow: hidden; overscroll-behavior: none; background: #0A0A0B; }
+body { position: fixed; inset: 0; }
+#app { position: fixed; inset: 0; }
+body { background: inherit; color: var(--text); font-family: var(--ui-font); font-size: 15px; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 button { font: inherit; color: inherit; cursor: pointer; -webkit-user-select: none; user-select: none; }
 button:focus-visible, input:focus-visible, [contenteditable]:focus-visible, textarea:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 input, textarea { font: inherit; color: inherit; }
@@ -30,7 +35,7 @@ h1, h2, h3, p { margin: 0; }
 .reduce-motion * { transition: none !important; animation: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.app { height: 100%; display: flex; flex-direction: column; background: var(--chrome); color: var(--text); font-family: var(--ui-font); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.app { position: absolute; inset: 0; height: auto; display: flex; flex-direction: column; background: var(--chrome); color: var(--text); font-family: var(--ui-font); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 .body { flex: 1; display: flex; min-height: 0; gap: 8px; padding: 0 8px 8px; background: var(--chrome); }
 .lefty .body { flex-direction: row-reverse; }
 
@@ -616,3 +621,10 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .w-todo.M .w-count { flex-direction: column; align-items: flex-start; gap: 4px; width: 72px; flex: none; }
 .w-todo-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .w-todo.M .todo { min-height: 40px; }
+
+.w-starts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.w-start { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border: none; border-radius: 14px; background: var(--bg); color: var(--text); font-size: 15px; font-weight: 600; }
+.w-start svg { color: var(--tint); }
+.w-start:not(:disabled):active { background: var(--hover); }
+.w-clear { display: flex; align-items: center; gap: 10px; }
+.w-clear-ico { width: 40px; height: 40px; border-radius: 50%; background: var(--tintSoft); color: var(--tint); display: flex; align-items: center; justify-content: center; }
