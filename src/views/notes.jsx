@@ -161,7 +161,7 @@ function NoteEditor({ s, note, back }) {
     null,
     ['Save as template', 'doc', () => setSheet('template'), { disabled: !!note.locked }],
     ['Export as Markdown', 'download', () => download(safeName(note.title) + '.md', noteMarkdown(note), 'text/markdown'), { disabled: !!note.locked }],
-    ['Email', 'mail', () => mailto(s.settings.mentorEmail, note.title, plain(note.html)), { disabled: !!note.locked }],
+    ['Email', 'mail', () => mailto('', note.title, plain(note.html)), { disabled: !!note.locked }],
     ['Print or save as PDF', 'doc', () => window.print(), { disabled: !!isLockedView }],
     null,
     ['Delete', 'trash', del, { destructive: true }]
@@ -173,7 +173,7 @@ function NoteEditor({ s, note, back }) {
       <div class="scroll note-scroll" style={{ padding: '80px 48px 120px' }}>
         <article class="fade-in" style={{ zoom: 'var(--zoom)', maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12, borderBottom: '1px solid var(--rule)', position: 'relative' }}>
-            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="Title" label="Note title" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.12, fontFamily: 'var(--doc-font)' }} />
+            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="Title" label="Note title" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.12, fontFamily: 'var(--doc-font)' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }} class="muted">
               <span>Edited {when(note.updated)}, {book?.name || 'Notes'}</span>
               <span style={{ flex: 1 }} />

@@ -26,107 +26,87 @@ export function Modals(props) {
 }
 
 /* ---------- Settings ---------- */
-const TABS = [['appearance', 'Appearance', 'appearance'], ['color', 'Color', 'palette'], ['fonts', 'Fonts', 'textformat'], ['access', 'Accessibility', 'access'], ['frameworks', 'Frameworks', 'book'], ['connect', 'Connections', 'plug'], ['privacy', 'Privacy', 'lock'], ['account', 'Account', 'person'], ['claude', 'Claude', 'sparkle']];
+const TABS = [['general', 'General', 'person'], ['appearance', 'Appearance', 'appearance'], ['access', 'Accessibility', 'access'], ['planning', 'Planning', 'book'], ['connect', 'Connections', 'plug'], ['privacy', 'Privacy', 'lock'], ['claude', 'Claude', 'sparkle']];
 const Row = ({ name, note, children }) => (
-  <div class="rowline" style={{ minHeight: 68 }}>
+  <div class="rowline" style={{ minHeight: 64 }}>
     <span class="grow"><span style={{ fontWeight: 600 }}>{name}</span>{note && <span class="note">{note}</span>}</span>{children}
   </div>
 );
+const Status = ({ children, ok }) => <span class="muted" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>{ok && <Icon d="check" size={14} />}{children}</span>;
+const Choice = ({ on, onClick, children, style }) => <button role="radio" aria-checked={String(on)} class="choice" onClick={onClick} style={style}>{children}</button>;
 
-function Settings({ s, modal, close }) {
-  const [tab, setTab] = useState(modal.tab || 'appearance');
+function Settings({ s, modal, close, setModal }) {
+  const legacy = { color: 'appearance', fonts: 'appearance', account: 'general', frameworks: 'planning' };
+  const [tab, setTab] = useState(legacy[modal.tab] || modal.tab || 'general');
   const st = s.settings;
   return (
-    <Dialog title="Settings" onClose={close} width={820} wide>
-      <div class="settings-split" style={{ display: 'flex', height: 600, maxHeight: '100%' }}>
-        <div class="settings-tabs" role="tablist" aria-label="Settings" aria-orientation="vertical" style={{ width: 210, flex: 'none', background: 'var(--chrome)', padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <h2 class="h2" style={{ padding: '0 8px 12px' }}>Settings</h2>
+    <Dialog title="Settings" onClose={close} width={800} wide>
+      <div class="settings-split">
+        <div class="settings-tabs" role="tablist" aria-label="Settings" aria-orientation="vertical">
+          <h2 class="h2">Settings</h2>
           {TABS.map(([id, name, d]) => (
-            <button key={id} role="tab" aria-selected={String(tab === id)} onClick={() => setTab(id)} style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 'none', borderRadius: 10, background: tab === id ? 'var(--hover)' : 'transparent', color: tab === id ? 'var(--text)' : 'var(--soft)', fontWeight: tab === id ? 600 : 500, textAlign: 'left', fontSize: 14 }}><Icon d={d} size={18} />{name}</button>
+            <button key={id} role="tab" aria-selected={String(tab === id)} onClick={() => setTab(id)}><Icon d={d} size={18} />{name}</button>
           ))}
         </div>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <div class="settings-body">
           <div class="dh"><h2>{TABS.find((x) => x[0] === tab)[1]}</h2><button class="ib" style={{ background: 'var(--card)' }} aria-label="Close settings" onClick={close}><Icon d="x" size={16} /></button></div>
           <div class="db" style={{ flex: 1 }}>
+            {tab === 'general' && <div class="rows">
+              <div class="field-row">
+                <label class="label" for="nm">Your name</label>
+                <input id="nm" class="input" placeholder="Shown in the sidebar" autocomplete="name" defaultValue={st.name} onBlur={(e) => setS({ name: e.currentTarget.value.trim() })} />
+              </div>
+              <Row name="Class period" note="Sets the agenda total in every lesson.">
+                <label class="num-field"><input type="number" min="20" max="120" value={st.period} aria-label="Minutes per class period" onChange={(e) => setS({ period: +e.currentTarget.value || 50 })} />min</label>
+              </Row>
+              <Row name="Storage" note={persistNote()} />
+              <Row name="Recently deleted" note="Kept for 30 days."><button class="btn ghost sm" onClick={() => { ui({ view: 'notes', notesFilter: 'trash' }); close(); }}>Open</button></Row>
+            </div>}
             {tab === 'appearance' && <>
               <div class="seg" role="radiogroup" aria-label="Appearance">
                 {[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(st.theme === k)} onClick={() => setS({ theme: k })}>{n}</button>)}
               </div>
-              <Row name="Class period" note="Used for the agenda total in every lesson.">
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="number" min="20" max="120" value={st.period} aria-label="Minutes per class period" onChange={(e) => setS({ period: +e.currentTarget.value || 50 })} style={{ width: 64, border: '1px solid var(--rule)', borderRadius: 10, background: 'transparent', padding: '8px' }} />min</label>
-              </Row>
-            </>}
-            {tab === 'color' && <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }} role="radiogroup" aria-label="Color palette">
-                {Object.entries(PALETTES).map(([k, P]) => (
-                  <button key={k} role="radio" aria-checked={String(st.palette === k)} onClick={() => setS({ palette: k })} style={{ padding: 14, borderRadius: 12, border: `2px solid ${st.palette === k ? 'var(--text)' : 'var(--rule)'}`, background: 'var(--card)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <span style={{ display: 'flex', gap: 4 }} aria-hidden="true">{P.sw.map((c) => <span key={c} style={{ width: 16, height: 16, borderRadius: '50%', background: c }} />)}</span>
-                    <span style={{ fontWeight: 600 }}>{P.name}</span><span class="muted" style={{ fontSize: 12, lineHeight: 1.4 }}>{P.best}</span>
-                  </button>
-                ))}
-              </div>
-              <div class="meta" style={{ gap: 14 }}>
-                {[['Driving question', 'var(--acc)'], ['Practices', 'var(--B)'], ['Core ideas', 'var(--O)'], ['Crosscutting concepts', 'var(--G)'], ['Performance task', 'var(--acc2)']].map(([n, c]) => <span key={n} style={{ color: 'var(--text)' }}><span class="dot" style={{ background: c }} />{n}</span>)}
-              </div>
-              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The palette also colors the sidebar.</p>
-            </>}
-            {tab === 'fonts' && <>
-              <Row name="App font" note="Menus, buttons and labels.">
-                <div class="seg" role="radiogroup" aria-label="App font">{[['inter', 'Inter Tight'], ['atkinson', 'Atkinson']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(st.uiFont === k)} onClick={() => setS({ uiFont: k })} style={{ fontFamily: FONTS[k] }}>{n}</button>)}</div>
-              </Row>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <span style={{ fontWeight: 600 }}>Document font</span>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} role="radiogroup" aria-label="Document font">
-                  {[['inter', 'Inter Tight'], ['serif', 'New York'], ['atkinson', 'Atkinson Hyperlegible'], ['mono', 'Monospace']].map(([k, n]) => (
-                    <button key={k} role="radio" aria-checked={String(st.docFont === k)} onClick={() => setS({ docFont: k })} style={{ padding: 14, borderRadius: 12, border: `2px solid ${st.docFont === k ? 'var(--text)' : 'var(--rule)'}`, background: 'var(--card)', textAlign: 'left', fontFamily: FONTS[k] }}><span style={{ display: 'block', fontSize: 22 }}>Aa</span><span style={{ fontSize: 13 }}>{n}</span></button>
+              <section class="set-group">
+                <span class="label">Palette</span>
+                <div class="choice-grid" role="radiogroup" aria-label="Color palette">
+                  {Object.entries(PALETTES).map(([k, P]) => (
+                    <Choice key={k} on={st.palette === k} onClick={() => setS({ palette: k })}>
+                      <span style={{ display: 'flex', gap: 4 }} aria-hidden="true">{P.sw.map((c) => <span key={c} style={{ width: 16, height: 16, borderRadius: '50%', background: c }} />)}</span>
+                      <span style={{ fontWeight: 600 }}>{P.name}</span>
+                    </Choice>
                   ))}
                 </div>
-              </div>
+              </section>
+              <section class="set-group">
+                <span class="label">Document font</span>
+                <div class="choice-grid" role="radiogroup" aria-label="Document font">
+                  {[['inter', 'Inter Tight'], ['serif', 'New York'], ['atkinson', 'Atkinson Hyperlegible'], ['mono', 'Monospace']].map(([k, n]) => (
+                    <Choice key={k} on={st.docFont === k} onClick={() => setS({ docFont: k })} style={{ fontFamily: FONTS[k] }}><span style={{ fontSize: 17 }}>Aa</span><span>{n}</span></Choice>
+                  ))}
+                </div>
+              </section>
             </>}
             {tab === 'access' && <div class="rows">
-              <Row name="Text size" note="Scales notes, the plan, lessons and pacing.">
+              <Row name="Text size" note="Notes, plans, lessons and pacing.">
                 <div class="seg" role="radiogroup" aria-label="Text size">{['Default', 'Large', 'Larger', 'Largest'].map((n, i) => <button key={n} role="radio" aria-label={n + ' text'} aria-checked={String((st.scale || 0) === i)} onClick={() => setS({ scale: i })} style={{ fontSize: 12 + i * 2, minWidth: 40 }}>A</button>)}</div>
               </Row>
-              <Row name="Increase contrast" note="Darker secondary text and stronger lines and dividers."><Switch on={st.hc} onChange={(v) => setS({ hc: v })} label="Increase contrast" /></Row>
-              <Row name="Left-handed layout" note="Moves the unit outline to the right and the details panel and zoom to the left, away from your writing hand."><Switch on={st.lefty} onChange={(v) => setS({ lefty: v })} label="Left-handed layout" /></Row>
-              <Row name="Reduce motion" note="Stops transitions and straightens tilted sticky notes."><Switch on={st.motion} onChange={(v) => setS({ motion: v })} label="Reduce motion" /></Row>
-              <Row name="Readable font everywhere" note="Uses Atkinson Hyperlegible for the whole app."><Switch on={st.uiFont === 'atkinson'} onChange={(v) => setS({ uiFont: v ? 'atkinson' : 'inter' })} label="Readable font everywhere" /></Row>
+              <Row name="Readable font" note="Atkinson Hyperlegible everywhere."><Switch on={st.uiFont === 'atkinson'} onChange={(v) => setS({ uiFont: v ? 'atkinson' : 'inter' })} label="Readable font" /></Row>
+              <Row name="Increase contrast" note="Darker secondary text and lines."><Switch on={st.hc} onChange={(v) => setS({ hc: v })} label="Increase contrast" /></Row>
+              <Row name="Reduce motion" note="Fades instead of slides."><Switch on={st.motion} onChange={(v) => setS({ motion: v })} label="Reduce motion" /></Row>
+              <Row name="Left-handed layout" note="Swaps the sidebars and board controls."><Switch on={st.lefty} onChange={(v) => setS({ lefty: v })} label="Left-handed layout" /></Row>
             </div>}
-            {tab === 'frameworks' && <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px', borderRadius: 12, background: 'var(--card)' }}>
-                <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontWeight: 600 }}>Backward design (UbD) labels</span><span class="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>Show codes like Q1 and PT on cards.</span></span>
-                <Switch on={st.ubd} onChange={(v) => setS({ ubd: v })} label="Backward design labels" />
-              </div>
-              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Turn on the standards your courses use.</p>
-              <div class="rows">
-                {[['ngss', 'NGSS (Next Generation Science Standards)', 'Practices, Core ideas, Crosscutting concepts'], ['steels', 'PA STEELS (Pennsylvania science)', 'The same three parts, with Pennsylvania codes'], ['math', 'Common Core Math', 'Mathematical practices, Content standards'], ['ela', 'Common Core ELA and Literacy', 'Reading, Writing, Speaking and listening'], ['c3', 'C3 Social Studies', 'Inquiry, Discipline concepts, Evidence'], ['iste', 'ISTE Students (technology)', 'Seven standards for how students use technology']].map(([k, n, note]) => (
-                  <Row key={k} name={n} note={note}><Switch on={!!st.fw[k]} onChange={(v) => setS({ fw: { ...st.fw, [k]: v } })} label={n} /></Row>
-                ))}
-              </div>
-            </>}
-            {tab === 'connect' && <>
-              <div class="rows">
-                <Row name="Mail" note="Works now. Lessons, units and notes open as a new email in your Mail app."><span class="muted" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}><Icon d="check" size={14} />Ready</span></Row>
-                <div style={{ padding: '12px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <label class="label" for="mentor">Mentor’s email</label>
-                  <input id="mentor" class="input" type="email" placeholder="name@school.org" defaultValue={st.mentorEmail} onBlur={(e) => setS({ mentorEmail: e.currentTarget.value.trim() })} />
-                </div>
-                <Row name="Calendar" note="Works now. Add every lesson day to Apple, Google or Outlook Calendar with one calendar file, or one day at a time to Google Calendar."><span class="muted" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}><Icon d="check" size={14} />Ready</span></Row>
-                <Row name="iCloud Drive and Files" note="Works now. Save a unit backup from Share, then pick iCloud Drive in the share sheet."><span class="muted" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}><Icon d="check" size={14} />Ready</span></Row>
-                <Row name="Google Drive and OneDrive" note="Automatic sync is next. It needs Google and Microsoft sign-in, which we’ll set up together."><span class="muted" style={{ fontSize: 13 }}>Next build</span></Row>
-                <Row name="Google Classroom, Canvas, Schoology" note="Posting materials to a class comes after Drive sign-in."><span class="muted" style={{ fontSize: 13 }}>Later</span></Row>
-                <Row name="Zotero" note="Bringing saved citations into Sources."><span class="muted" style={{ fontSize: 13 }}>Later</span></Row>
-              </div>
-              <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Greenbound only sends what you choose to send. Nothing leaves this device on its own.</p>
-            </>}
-            {tab === 'account' && <div class="rows">
-              <div style={{ padding: '12px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <label class="label" for="nm">Your name</label>
-                <input id="nm" class="input" placeholder="Shown in the sidebar" defaultValue={st.name} onBlur={(e) => setS({ name: e.currentTarget.value.trim() })} />
-              </div>
-              <Row name="Where your work lives" note="Everything saves on this device, even offline. Back up from Share › Unit backup until Drive sync arrives." />
-              <Row name="Storage" note={persistNote()} />
-              <Row name="Recently deleted" note="Deleted notes, notebooks and units stay for 30 days."><button class="btn ghost sm" onClick={() => { ui({ view: 'notes', notesFilter: 'trash' }); close(); }}>Open</button></Row>
+            {tab === 'planning' && <div class="rows">
+              <Row name="Backward design labels" note="Codes like Q1 and PT on cards."><Switch on={st.ubd} onChange={(v) => setS({ ubd: v })} label="Backward design labels" /></Row>
+              {[['ngss', 'NGSS'], ['steels', 'PA STEELS'], ['math', 'Common Core Math'], ['ela', 'Common Core ELA and Literacy'], ['c3', 'C3 Social Studies']].map(([k, n]) => (
+                <Row key={k} name={n}><Switch on={!!st.fw[k]} onChange={(v) => setS({ fw: { ...st.fw, [k]: v } })} label={n} /></Row>
+              ))}
+            </div>}
+            {tab === 'connect' && <div class="rows">
+              <Row name="Calendars" note={s.calendars.length ? `${s.calendars.length} imported` : 'Import .ics files from Google, Outlook or Apple.'}><button class="btn ghost sm" onClick={() => setModal({ kind: 'calendars' })}>{s.calendars.length ? 'Manage' : 'Import'}</button></Row>
+              <Row name="Mail" note="Lessons and notes open as a new email."><Status ok>Ready</Status></Row>
+              <Row name="Files and iCloud Drive" note="Save exports and backups from Share."><Status ok>Ready</Status></Row>
+              <Row name="Google Drive and OneDrive" note="Automatic sync."><Status>Next</Status></Row>
+              <Row name="Google Classroom" note="Post slides and handouts to a class."><Status>Later</Status></Row>
             </div>}
             {tab === 'privacy' && <PrivacySettings st={st} />}
             {tab === 'claude' && <ClaudeSettings st={st} />}
@@ -146,14 +126,14 @@ function PrivacySettings({ st }) {
   useEffect(() => lock.onLockChange(setOpen), []);
   return <>
     <div class="rows">
-      <Row name="Notes passcode" note={st.lock ? 'Set. Locked notes are encrypted on this device (AES-256) and need it to open.' : 'Lock any note from its ••• menu. You’ll set a passcode the first time.'}>
+      <Row name="Notes passcode" note={st.lock ? 'On. Locked notes are encrypted (AES-256).' : 'Set one the first time you lock a note.'}>
         {st.lock ? (open ? <button class="btn ghost sm" onClick={() => lock.lockNow()}>Lock now</button> : <button class="btn ghost sm" onClick={() => setSheet('unlock')}>Unlock</button>) : <button class="btn ghost sm" onClick={() => setSheet('create')}>Set passcode</button>}
       </Row>
-      <Row name="Where your data is" note="On this device only. Nothing leaves it unless you email, export, share, or ask Claude." />
-      <Row name="Claude" note="Sees only what’s open, only when you ask, and never locked notes." />
-      <Row name="Face ID for locked notes" note="Coming with the native app. For now, locked notes use the passcode." />
+      <Row name="Your data" note="Stays on this device unless you email, export, share or ask Claude." />
+      <Row name="Claude" note="Sees only what’s open, when you ask, and never locked notes." />
+      <Row name="Face ID" note="Comes with the native app." />
     </div>
-    <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>If you forget the passcode, locked notes can’t be recovered. Greenbound can’t reset it, because the passcode itself is never stored.</p>
+    <p class="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>A forgotten passcode can’t be reset, and locked notes can’t be recovered without it.</p>
     {sheet === 'create' && <PasscodeSheet mode="create" onClose={() => setSheet(null)} onDone={(rec) => { setS({ lock: rec }); setSheet(null); toast('Passcode set'); }} />}
     {sheet === 'unlock' && <PasscodeSheet mode="unlock" record={st.lock} onClose={() => setSheet(null)} onDone={() => setSheet(null)} />}
   </>;
@@ -256,9 +236,9 @@ function Share({ s, unit, close }) {
     ['history', 'Full backup', '.greenbound', 'Notes, notebooks, units and templates, to restore here later. Save it to iCloud Drive or Google Drive.', backup],
     ...(unit ? [
       ['doc', 'Unit plan', 'PDF', 'Opens the print sheet. Choose Save to Files, or share the PDF.', () => print('doc')],
-      ...(code ? [['clock', 'This lesson', 'PDF', lessonTitle, () => print('lesson', code)], ['mail', 'Email this lesson', 'Mail', s.settings.mentorEmail ? 'To ' + s.settings.mentorEmail : 'Opens a new email', () => mailto(s.settings.mentorEmail, `${unit.course}: ${lessonTitle}`, lessonText(unit, code))]] : []),
+      ...(code ? [['clock', 'This lesson', 'PDF', lessonTitle, () => print('lesson', code)], ['mail', 'Email this lesson', 'Mail', 'Opens a new email', () => mailto('', `${unit.course}: ${lessonTitle}`, lessonText(unit, code))]] : []),
       ['calCheck', 'Lesson days', 'Calendar file', 'Adds every lesson day to Apple, Google or Outlook Calendar', () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar')],
-      ['mail', 'Email the unit overview', 'Mail', 'Goals, evidence and lesson dates', () => mailto(s.settings.mentorEmail, `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))]
+      ['mail', 'Email the unit overview', 'Mail', 'Goals, evidence and lesson dates', () => mailto('', `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))]
     ] : [])
   ];
   return (

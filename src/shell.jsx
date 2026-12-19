@@ -43,6 +43,7 @@ export function App() {
     const k = (e) => {
       const mod = e.metaKey || e.ctrlKey, typing = e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName);
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setModal({ kind: 'search' }); }
+      if (mod && e.key === ',') { e.preventDefault(); setModal({ kind: 'settings' }); }
       if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); makeNote(); }
       if (mod && /^[1-7]$/.test(e.key)) { e.preventDefault(); ui({ view: VIEWS[+e.key - 1][0] }); }
       if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -136,12 +137,12 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
       ['Present', 'play', () => setPresent({ kind: 'board' }), { disabled: !unit }],
       ['Details panel', 'inspector', () => ui({ insp: !s.ui.insp }), { disabled: view === 'home' || (!unit && view !== 'notes') }],
       null,
-      ['Standards library', 'book', () => setModal({ kind: 'standards' })],
-      ['Settings', 'settings', () => setModal({ kind: 'settings' })]
+      ['Standards library', 'book', () => setModal({ kind: 'standards' })]
     ];
     return (
       <header class="header compact">
-        <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0 : 1 }} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>
+        <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>
+        <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
         <span class="hd-title">{name}</span>
         <button class="ib" aria-label="Search everything" onClick={() => setModal({ kind: 'search' })}><Icon d="search" /></button>
         {st.claudeOn && <button class="ib" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={toggleClaude}><Icon d="sparkle" /></button>}
@@ -167,6 +168,7 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
           <span class="div" aria-hidden="true" />
           <button class="cb" aria-label="Search everything (⌘K)" title="Search (⌘K)" onClick={() => setModal({ kind: 'search' })}><Icon d="search" size={18} /></button>
           {st.claudeOn && <button class="cb" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={toggleClaude}><Icon d="sparkle" size={18} /></button>}
+          <button class="cb" aria-label="Settings" title="Settings (⌘,)" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" size={18} /></button>
         </div>
       </div>
       <div class="group" role="group" aria-label="Connect and share" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
@@ -215,7 +217,6 @@ function RailFoot({ s, setModal }) {
       <span class="avatar" aria-hidden="true">{initials}</span>
       <span style={{ flex: 1, fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
       <button class="ib" aria-label="Standards library" onClick={() => setModal({ kind: 'standards' })}><Icon d="book" /></button>
-      <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
     </div>
   );
 }
@@ -429,17 +430,16 @@ function Popover({ s, unit, pop, setPop, setModal }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   const code = unit ? (/^L\d+$/.test(s.ui.sel) ? s.ui.sel : lessonItems(unit)[0]?.code) : null;
   const it = unit && unit.items.find((i) => i.code === code);
-  const to = s.settings.mentorEmail;
+  const to = '';
   let title, sub, icon, rows = [], btn, act, note;
   if (pop === 'mail') {
     title = 'Mail'; icon = 'mail'; sub = to ? 'To ' + to : 'Opens your Mail app';
     rows = [
-      ...(it ? [[code, `Email lesson ${code?.slice(1)} to your mentor`, 'The lesson plan as text', () => mailto(to, `${unit.course}: ${it?.title}`, lessonText(unit, code))],
+      ...(it ? [[code, `Email lesson ${code?.slice(1)}`, 'The lesson plan as text', () => mailto(to, `${unit.course}: ${it?.title}`, lessonText(unit, code))],
       ['Unit', 'Email the unit overview', 'Goals, evidence and lessons', () => mailto(to, `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))]] : []),
       ...(s.notes.some((n) => !n.locked) ? [['Note', 'Email the open note', (s.notes.find((n) => n.id === s.ui.noteId) || s.notes[0]).title || 'Your latest note', () => { const n = s.notes.find((x) => x.id === s.ui.noteId && !x.locked) || s.notes.find((x) => !x.locked); mailto(to, n.title, textOf(n.html)); }]] : [])
     ];
     btn = 'New email'; act = () => mailto(to, '', '');
-    if (!to) note = 'Add your mentor’s email in Settings › Connections to fill it in for you.';
   } else if (pop === 'gcal') {
     title = 'Calendar'; icon = 'calCheck'; sub = unit ? 'Next school days in this unit' : 'No units yet';
     const days = !unit ? [] : schedule(unit).days.filter((d) => d.slot && !d.off).slice(0, 4);

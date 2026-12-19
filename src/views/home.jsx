@@ -178,7 +178,7 @@ export function HomeView({ s, setModal }) {
           <section class="panel" aria-labelledby="h-ask">
             <h2 id="h-ask" class="h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon d="sparkle" size={18} />Ask about your notes</h2>
             <form onSubmit={runAsk} style={{ display: 'flex', gap: 8 }}>
-              <input class="input" placeholder="What did my mentor say about pacing?" aria-label="Ask Claude about your notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+              <input class="input" placeholder="Ask about your notes" aria-label="Ask Claude about your notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
               <button class="btn" type="submit" disabled={!q.trim()}>Ask</button>
             </form>
             {ask && <div class="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 14, borderRadius: 12, background: 'var(--bg)' }} aria-live="polite">

@@ -16,7 +16,7 @@ export function PlanView({ s, unit }) {
       <div class="scroll">
         <div class="page" style={{ zoom: 'var(--zoom)', paddingTop: 88, maxWidth: 820 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <Field value={unit.title} onChange={(v) => updUnit((u) => { u.title = v; }, { undoable: true })} label="Unit title" class="h1" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.12 }} />
+            <Field value={unit.title} onChange={(v) => updUnit((u) => { u.title = v; }, { undoable: true })} label="Unit title" class="h1" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.12 }} />
             <span class="muted" style={{ fontSize: 14 }}>Unit {unit.num}, {unit.course}, Backward design (UbD)</span>
           </div>
           {STAGE_ROWS.map(([n, name, rows]) => (

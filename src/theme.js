@@ -2,7 +2,7 @@
 
 const BASE = {
   dark: { bg: '#111112', chrome: '#0A0A0B', panel: '#161617', card: '#1C1C1E', rule: '#2C2C2F', text: '#EDEAE3', muted: '#8F8D88', soft: '#BEBBB4', line: '#4A4946', hover: '#29292C', off: '#2E2E32' },
-  light: { bg: '#F5F3EE', chrome: '#ECE9E2', panel: '#FAF9F6', card: '#FFFFFF', rule: '#DDD9D0', text: '#141415', muted: '#6B6862', soft: '#47453F', line: '#B5B0A4', hover: '#E3DFD6', off: '#DDD9D0' }
+  light: { bg: '#F5F3EE', chrome: '#ECE9E2', panel: '#FAF9F6', card: '#FFFFFF', rule: '#DDD9D0', text: '#141415', muted: '#625F59', soft: '#47453F', line: '#B5B0A4', hover: '#E3DFD6', off: '#DDD9D0' }
 };
 
 export const PALETTES = {
@@ -28,10 +28,10 @@ export function makeTheme(settings, systemDark) {
   if (P.paper && !dark) Object.assign(base, P.paper);
   else if (P.tint) ['bg', 'chrome', 'panel', 'card', 'hover', 'rule'].forEach((k) => { base[k] = mix(base[k], P.tint, dark ? 0.1 : 0.05); });
   if (settings.hc) { base.muted = base.soft; base.rule = mix(base.rule, base.text, 0.35); base.line = mix(base.line, base.text, 0.45); }
-  const t = { ...base, acc: fit(P.acc, base.bg, 3), B: fit(P.B, base.card, 3), O: fit(P.O, base.card, 3), G: fit(P.G, base.card, 3), acc2: fit(P.acc2, base.bg, 3) };
+  const t = { ...base, acc: fit(P.acc, base.bg, 3), B: fit(P.B, base.card, 4.5), O: fit(P.O, base.card, 3), G: fit(P.G, base.card, 3), acc2: fit(P.acc2, base.bg, 3) };
   t.onAcc = contrast('#FFFFFF', t.acc) >= contrast('#111112', t.acc) ? '#FFFFFF' : '#111112';
   t.onAcc2 = contrast('#FFFFFF', t.acc2) >= contrast('#111112', t.acc2) ? '#FFFFFF' : '#111112';
-  t.ink = P.ink ? fit(P.ink, base.bg, 3) : t.text;
+  t.ink = P.ink ? fit(P.ink, base.bg, 4.5) : t.text;
   let cover = P.sw[0];
   for (let k = 1; k <= 20 && contrast('#F4F1EA', cover) < 7; k++) cover = mix(P.sw[0], '#000000', k * 0.04);
   t.cover = cover;

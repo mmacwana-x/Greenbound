@@ -67,6 +67,7 @@ export async function init() {
   // Empty the trash of anything older than 30 days.
   const cutoff = Date.now() - 30 * 86400000;
   state.trash = state.trash.filter((x) => x.deletedAt > cutoff);
+  if (state.settings) delete state.settings.mentorEmail;
   // Every launch opens on Home, after the start-up screen.
   state.ui = { ...state.ui, view: 'home' };
   if (versions[0]) lastVersionAt = versions[0].at;
