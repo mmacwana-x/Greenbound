@@ -8,6 +8,7 @@ import { plain, uid } from '../model.js';
 import { schedule, short } from '../util.js';
 import { eventIndex, isoOf } from '../ical.js';
 import { makeNote, noteMenu } from './notes.jsx';
+import { GraphMap } from './graph.jsx';
 import { pickFile, attach, RecordSheet, DictateSheet, SketchSheet } from '../capture.jsx';
 import { askClaude } from '../claude.js';
 
@@ -317,33 +318,34 @@ export function HomeView({ s, setModal }) {
 
   return (
     <>
-    <div class="scroll">
-      <div class="home">
-        <header class="home-top">
-          <h1 class="h1">{greet()}{name ? `, ${name}` : ''}</h1>
+    <div class={'home2' + (edit ? ' editing' : '')}>
+      <h1 class="sr">Home</h1>
+      <div class="wcol">
+        <div class="wcol-bar">
+          <div style={{ position: 'relative' }}>
+            <button class="ib tinted" aria-label="New note or capture" title="New" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><Icon d="plus" size={20} /></button>
+            {menu && <Menu label="New" onClose={() => setMenu(false)} style={{ top: 52, left: 0 }} items={[
+              ['Note', 'compose', () => makeNote()],
+              ['Photo or scan', 'camera', async () => { const f = await pickFile('image/*', 'environment'); if (f) capture(await attach(f, 'Scan'), 'Photo'); }],
+              ['Sketch', 'pen', () => setSheet('sketch')],
+              ['Recording', 'waveform', () => setSheet('record')],
+              ['Dictation', 'mic', () => setSheet('dictate')]
+            ]} />}
+          </div>
+          <span style={{ flex: 1 }} />
           {edit ? <>
             {missing.length > 0 && <button class="ib tinted-soft" aria-label="Add widget" title="Add widget" onClick={() => setSheet('add')}><Icon d="plus" size={20} /></button>}
             <button class="ib tinted" aria-label="Done editing" title="Done" onClick={() => setEdit(false)}><Icon d="check" size={20} /></button>
-          </> : <button class="ib" aria-label="Edit Home" title="Edit Home" onClick={() => setEdit(true)}><Icon d="apps" size={20} /></button>}
-        </header>
+          </> : <button class="ib" aria-label="Edit widgets" title="Edit widgets" onClick={() => setEdit(true)}><Icon d="apps" size={20} /></button>}
+        </div>
         <div ref={grid} class={'wgrid' + (edit ? ' editing' : '')} onClick={(e) => { if (edit && e.target === e.currentTarget) setEdit(false); }}>
           {layout.map(([id, size]) => <Widget key={id} id={id} size={WIDGETS[id].sizes.includes(size) ? size : WIDGETS[id].sizes[0]} props={props} edit={edit} setEdit={setEdit} layout={layout} setLayout={setLayout} onDragStart={onDragStart} onRemove={onRemove} />)}
           {edit && missing.length > 0 && <button class="widget w-S w-add" aria-label="Add widget" onClick={() => setSheet('add')}><Icon d="plus" size={28} /></button>}
         </div>
-        {!layout.length && !edit && <div class="empty"><span>Your Home is empty</span><button class="btn" onClick={() => setEdit(true)}>Add widgets</button></div>}
+        {!layout.length && !edit && <button class="w-start" style={{ alignSelf: 'flex-start' }} onClick={() => setEdit(true)}><Icon d="apps" size={20} /><span>Add widgets</span></button>}
       </div>
+      <section class="map-pane" aria-label="Map of your notes and plans"><GraphMap s={s} /></section>
     </div>
-
-      <div class="fab-wrap">
-        {menu && <Menu label="New" onClose={() => setMenu(false)} style={{ bottom: 72, right: 0 }} items={[
-          ['Note', 'compose', () => makeNote()],
-          ['Photo or scan', 'camera', async () => { const f = await pickFile('image/*', 'environment'); if (f) capture(await attach(f, 'Scan'), 'Photo'); }],
-          ['Sketch', 'pen', () => setSheet('sketch')],
-          ['Recording', 'waveform', () => setSheet('record')],
-          ['Dictation', 'mic', () => setSheet('dictate')]
-        ]} />}
-        <button class="fab" aria-label="New note or capture" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><Icon d="plus" size={26} /></button>
-      </div>
 
       {sheet === 'add' && <Dialog title="Add a widget" onClose={() => setSheet(null)} width={480}>
         <div class="rows">

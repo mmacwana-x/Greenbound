@@ -26,7 +26,7 @@ export function makeTheme(settings, systemDark) {
   const fit = (c, bg, min) => { let out = c; for (let i = 1; i <= 20 && contrast(out, bg) < min; i++) out = mix(c, dark ? '#FFFFFF' : '#000000', i * 0.05); return out; };
   const base = { ...BASE[mode] };
   if (P.paper && !dark) Object.assign(base, P.paper);
-  else if (P.tint) ['bg', 'chrome', 'panel', 'card', 'hover', 'rule'].forEach((k) => { base[k] = mix(base[k], P.tint, dark ? 0.1 : 0.05); });
+  else if (P.tint) ['bg', 'chrome', 'panel', 'card', 'hover', 'rule'].forEach((k) => { base[k] = mix(base[k], P.tint, dark ? 0.13 : 0.05); });
   if (settings.hc) { base.muted = base.soft; base.rule = mix(base.rule, base.text, 0.35); base.line = mix(base.line, base.text, 0.45); }
   const t = { ...base, acc: fit(P.acc, base.bg, 3), B: fit(P.B, base.card, 4.5), O: fit(P.O, base.card, 3), G: fit(P.G, base.card, 3), acc2: fit(P.acc2, base.bg, 3) };
   t.onAcc = contrast('#FFFFFF', t.acc) >= contrast('#111112', t.acc) ? '#FFFFFF' : '#111112';

@@ -79,7 +79,7 @@ export function App() {
   useEffect(() => { if (firstPick.current) { firstPick.current = false; return; } if (size !== 'wide' && s.ui.rail) ui({ rail: false }); }, [pickKey]);
 
   return (
-    <div class={'app sz-' + size + (st.lefty ? ' lefty' : '') + (reduce ? ' reduce-motion' : '')} style={vars}>
+    <div class={'app sz-' + size + (st.lefty ? ' lefty' : '') + (reduce ? ' reduce-motion' : '') + (dark ? '' : ' light')} style={vars}>
       <Header {...ctx} pop={pop} size={size} />
       <div class="body">
         {showRail && <Rail {...ctx} />}

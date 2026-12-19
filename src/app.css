@@ -7,6 +7,8 @@
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/jetbrains-mono/latin-400.css';
 @import '@fontsource/atkinson-hyperlegible/latin-400.css';
+@import '@fontsource/newsreader/latin-400.css';
+@import '@fontsource/newsreader/latin-500.css';
 @import '@fontsource/atkinson-hyperlegible/latin-700.css';
 
 /* Design rules
@@ -628,3 +630,64 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .w-start:not(:disabled):active { background: var(--hover); }
 .w-clear { display: flex; align-items: center; gap: 10px; }
 .w-clear-ico { width: 40px; height: 40px; border-radius: 50%; background: var(--tintSoft); color: var(--tint); display: flex; align-items: center; justify-content: center; }
+
+/* ---------- Beta 2.1: serif titles, brass for today ---------- */
+:root { --serif: ui-serif, 'New York', 'Newsreader', Georgia, serif; --today: #D4AE62; }
+.h1, .h2, .dialog .dh h2, .insp-head .h2, .settings-tabs h2, .home-top .h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.005em; }
+.w-date .big, .w-day.today .dow, .w-day.today .num { color: var(--today) !important; }
+.w-day.today { box-shadow: inset 0 0 0 2px var(--today) !important; }
+
+/* ---------- Home: widgets on the left, the map on the right ---------- */
+.home2 { position: absolute; inset: 0; display: flex; gap: 0; }
+.wcol { width: 440px; flex: none; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 32px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid var(--rule); }
+.wcol-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.home2 .wgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 168px; gap: 12px; }
+.map-pane { flex: 1; min-width: 0; position: relative; }
+.sz-mid .wcol { width: 380px; padding: 12px 16px 24px; }
+.sz-mid .home2 .wgrid { grid-auto-rows: 156px; }
+.sz-compact .home2 { position: absolute; inset: 0; flex-direction: column; overflow-y: auto; }
+.sz-compact .wcol { width: auto; overflow: visible; border-right: none; padding: 12px 12px 8px; }
+.sz-compact .map-pane { flex: none; height: 480px; margin: 0 12px 24px; border-radius: var(--r-xl); overflow: hidden; background: var(--card); }
+
+/* ---------- The map ---------- */
+.graph { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background-image: radial-gradient(var(--rule) 1px, transparent 1px); background-size: 24px 24px; }
+.graph:active { cursor: grabbing; }
+.graph-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gl { stroke: var(--soft); stroke-opacity: .4; transition: stroke-opacity .2s ease; }
+.gl.note { stroke: var(--tint); stroke-opacity: .5; }
+.gl.mention { stroke: var(--tint); stroke-opacity: .32; }
+.gl.tag { stroke: var(--muted); stroke-opacity: .35; }
+.gl.dim { stroke-opacity: .06; }
+.gl.on { stroke: var(--today); stroke-opacity: .9; }
+.gn { cursor: pointer; transition: opacity .2s ease; }
+.gn.dim { opacity: .18; }
+.gn .hit { fill: transparent; }
+.gn .dot { fill: var(--card); stroke: var(--soft); }
+.gn.unit .dot { fill: var(--cover); stroke: var(--tint); }
+.gn.lesson .dot { stroke: var(--tint); }
+.gn.card .dot { fill: var(--tintSoft); stroke: var(--tint); }
+.gn.today .dot { fill: var(--today); stroke: var(--today); }
+.gn.today .halo { fill: var(--today); fill-opacity: .14; }
+.gn.tag .dot { fill: none; stroke: var(--muted); }
+.gn .ring { fill: none; stroke: var(--today); }
+.gn text { fill: var(--soft); text-anchor: middle; font-weight: 500; paint-order: stroke; stroke: var(--bg); stroke-linejoin: round; pointer-events: none; }
+.gn.unit text { fill: var(--text); font-weight: 600; }
+.gn.unit text.serif { font-family: var(--serif); font-weight: 500; }
+.gn.today text, .gn.sel text { fill: var(--today); font-weight: 600; }
+.map-tools { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-lg); z-index: 3; }
+.map-tools .tb { width: 40px; height: 40px; border: none; border-radius: 12px; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.map-tools .tb[aria-pressed='true'] { color: var(--text); background: var(--hover); }
+.map-tools .sep { width: 1px; height: 20px; background: var(--rule); margin: 0 4px; }
+.map-card { position: absolute; left: 16px; right: 16px; bottom: 16px; max-width: 420px; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--shadow-float), 0 0 0 1px var(--rule); z-index: 3; }
+.mc-dot { width: 40px; height: 40px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--tintSoft); color: var(--tint); }
+.mc-dot.today { background: rgb(212 174 98 / .18); color: var(--today); }
+.mc-dot.unit { background: var(--cover); color: #F4F1EA; }
+.mc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mc-title { font-family: var(--serif); font-size: 18px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted); font-size: 15px; pointer-events: none; }
+.graph-empty svg line { stroke: var(--line); stroke-width: 1.2; }
+.graph-empty svg circle { fill: var(--card); stroke: var(--muted); stroke-width: 1.5; }
+.graph.moving .gl { shape-rendering: optimizeSpeed; }
+.graph.moving .gn text { text-rendering: optimizeSpeed; }
+.app.light { --today: #8A6418; }
