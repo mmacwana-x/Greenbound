@@ -74,7 +74,16 @@ export function BoardView({ s, unit }) {
   // otherwise a finger pans and pinches, so your palm and fingers never leave marks.
   const fingerDraws = () => pen.finger === 'on' || (pen.finger === 'auto' && !seenPen.current);
   const drawWith = (e) => (tool === 'pen' || tool === 'hl') ? (e.pointerType === 'pen' || e.pointerType === 'mouse' || fingerDraws()) : (e.pointerType === 'pen' && tool === 'select');
-  const pt = (e) => { const p = world(e.clientX, e.clientY); return e.pointerType === 'pen' ? [p[0], p[1], Math.round((e.pressure || 0.5) * 100) / 100] : p; };
+  // Pencil pressure jumps from sample to sample; easing it keeps the line's width smooth.
+  const lastP = useRef(0.5);
+  const pt = (e) => {
+    const p = world(e.clientX, e.clientY);
+    if (e.pointerType !== 'pen') return p;
+    const raw = e.pressure || 0.5; lastP.current = lastP.current + (raw - lastP.current) * 0.35;
+    return [p[0], p[1], Math.round(lastP.current * 100) / 100];
+  };
+  // Points closer than a pixel apart add noise, not detail.
+  const addPts = (pts, more) => { const out = [...pts]; let last = out[out.length - 1]; for (const q of more) { if (!last || Math.hypot(q[0] - last[0], q[1] - last[1]) * cam.z >= 0.8) { out.push(q); last = q; } } return out; };
   const has = (t, id) => sel.has(key(t, id));
   const hitStroke = ([x, y]) => [...unit.ink].reverse().find((k) => k.pts.some(([a, b]) => Math.hypot(a - x, b - y) < 10 / cam.z + k.w / 2));
 
@@ -129,7 +138,7 @@ export function BoardView({ s, unit }) {
     const p = world(e.clientX, e.clientY);
     if (penPop) setPenPop(null);
     if (tool === 'erase' && (e.pointerType === 'pen' || e.pointerType === 'mouse' || fingerDraws())) { eraseAt(p); setStroke({ erase: true }); return; }
-    if (drawWith(e)) { setStroke({ tool: tool === 'hl' ? 'hl' : (tool === 'select' ? 'pen' : 'pen'), pts: [pt(e)], p: e.pointerType === 'pen' }); return; }
+    if (drawWith(e)) { lastP.current = e.pressure || 0.5; setStroke({ tool: tool === 'hl' ? 'hl' : (tool === 'select' ? 'pen' : 'pen'), pts: [pt(e)], p: e.pointerType === 'pen' }); return; }
     if (tool === 'lasso' && (e.pointerType === 'pen' || !seenPen.current || e.pointerType === 'mouse')) { setLasso([p]); return; }
     if (objEl && (tool === 'select' || tool === 'link')) { if (tool === 'select' && e.button === 0) { const k = objEl.dataset.obj; startHold(e, sel.has(k) ? sel : new Set([k])); } objDown(e, objEl.dataset.obj, p); return; }
     if (tool === 'select') {
@@ -156,7 +165,7 @@ export function BoardView({ s, unit }) {
       return;
     }
     const p = world(e.clientX, e.clientY);
-    if (stroke) { if (stroke.erase) { eraseAt(p); return; } const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; setStroke((st) => ({ ...st, pts: [...st.pts, ...evs.map(pt)] })); return; }
+    if (stroke) { if (stroke.erase) { eraseAt(p); return; } const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; setStroke((st) => ({ ...st, pts: addPts(st.pts, evs.map(pt)) })); return; }
     if (lasso) { setLasso((l) => [...l, p]); return; }
     if (drag?.resize) { const dx = p[0] - drag.start[0], dy = p[1] - drag.start[1]; if (drag.kind === 'card') setDrag({ ...drag, w: Math.round(Math.max(120, Math.min(560, drag.w0 + dx))), h: Math.round(Math.max(56, Math.min(480, drag.h0 + dy))), moved: true }); else { const w = Math.max(60, drag.w0 + dx); setDrag({ ...drag, w, h: w * drag.h0 / drag.w0, moved: true }); } return; }
     if (drag) { const dx = p[0] - drag.start[0], dy = p[1] - drag.start[1]; setDrag({ ...drag, dx, dy, moved: drag.moved || Math.hypot(dx, dy) * cam.z > 5 }); return; }
@@ -378,7 +387,7 @@ export function BoardView({ s, unit }) {
           <button class="tb" aria-label="Duplicate selection" onClick={() => duplicateSel()}><Icon d="duplicate" size={18} /></button>
           <button class="tb danger" aria-label="Delete selection" onClick={() => deleteSel()}><Icon d="trash" size={18} /></button>
           <span class="sep" />
-          <button class="btn sm quiet" onClick={() => setSel(new Set())}>Done</button>
+          <button class="tb" aria-label="Done" title="Done" onClick={() => setSel(new Set())}><Icon d="check" size={18} /></button>
         </div>
       )}
       {linkFrom && <div class="float glass pop-in" role="status" style={{ top: 16, left: '50%', transform: 'translateX(-50%)', padding: '10px 16px', borderRadius: 12, fontSize: 13 }}>Now tap the card to connect to. Tap a connected pair to remove the line.</div>}

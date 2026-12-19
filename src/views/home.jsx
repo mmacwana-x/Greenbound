@@ -1,5 +1,5 @@
 // Home: the first thing you see. Capture a thought, see what's next, pick up where you left off.
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ui, update, getState } from '../store.js';
 import { Icon, toast, esc, useHold, openContext, Menu, Dialog, useSize } from '../ui.jsx';
 import { settings as setS } from '../store.js';
@@ -94,7 +94,6 @@ function WToday({ s, size, edit }) {
           {next && <button class="w-row" disabled={edit} onClick={open}><span class="bar" style={{ background: 'var(--tint)' }} /><span class="grow"><span class="t">{next.d.slot.title}</span><span class="m">Next, {dayLabel(next.date)}</span></span></button>}
         </>}
       </div>
-      {size === 'L' && open && <div class="w-actions"><button class="btn" disabled={edit} onClick={open}>Open lesson</button></div>}
     </div>
   );
 }
@@ -148,8 +147,9 @@ function WProgress({ s, setModal, edit }) {
 function WTodo({ s, size, edit }) {
   const tasks = openTasks(s);
   return (
-    <div class="w-todo">
+    <div class={'w-todo ' + size}>
       <div class="w-count"><span class="big">{tasks.length}</span><span class="t">to do</span></div>
+      <div class="w-todo-list">
       {tasks.slice(0, size === 'M' ? 3 : 2).map((t) => (
         <label key={t.note.id + t.i} class="todo">
           <input type="checkbox" disabled={edit} onChange={() => { toggleTask(t.note.id, t.i); toast('Done', { label: 'Undo', run: () => toggleTask(t.note.id, t.i) }); }} />
@@ -157,6 +157,7 @@ function WTodo({ s, size, edit }) {
         </label>
       ))}
       {!tasks.length && <span class="m">Checklists in notes appear here</span>}
+      </div>
     </div>
   );
 }
@@ -194,55 +195,112 @@ function WUpnext({ s, size, setModal, edit }) {
 
 const RENDER = { today: WToday, week: WWeek, progress: WProgress, todo: WTodo, notes: WNotes, units: WUnits, upnext: WUpnext };
 
-function Widget({ id, size, props, edit, setEdit, layout, setLayout, dragging, onDragStart }) {
+// Size glyphs: one square, two side by side, a two-by-two block.
+const SizeGlyph = ({ size }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
+    {size === 'S' && <rect x="6" y="6" width="8" height="8" rx="2.5" />}
+    {size === 'M' && <rect x="2" y="6" width="16" height="8" rx="2.5" />}
+    {size === 'L' && <rect x="3" y="3" width="14" height="14" rx="3.5" />}
+  </svg>
+);
+
+function Widget({ id, size, props, edit, setEdit, layout, setLayout, onDragStart, onRemove }) {
   const W = WIDGETS[id]; const R = RENDER[id];
   const sizes = W.sizes;
   const setSize = (z) => setLayout(layout.map(([i, sz]) => (i === id ? [i, z] : [i, sz])));
-  const remove = () => setLayout(layout.filter(([i]) => i !== id));
   const hold = useHold((x, y) => openContext(x, y, [
     ...sizes.map((z) => [SIZE_NAME[z], null, () => setSize(z), { checked: z === size, disabled: sizes.length < 2 }]), null,
     ['Edit Home', 'pencil', () => setEdit(true)], null,
-    ['Remove widget', 'minus', remove, { destructive: true }]
+    ['Remove widget', 'minus', () => onRemove(id), { destructive: true }]
   ], W.name));
+  const nextSize = sizes[(sizes.indexOf(size) + 1) % sizes.length];
   return (
-    <section data-w={id} class={'widget w-' + size + (edit ? ' editing' : '') + (dragging ? ' dragging' : '')} aria-label={W.name}
+    <section data-w={id} class={'widget w-' + size + (edit ? ' editing' : '')} aria-label={W.name}
       {...(edit ? { onPointerDown: (e) => { if (e.target.closest('.w-edit-btn')) return; onDragStart(e, id); } } : hold)}>
-      {id !== 'today' && id !== 'week' && <h2 class="w-label">{W.name}</h2>}
-      {id === 'week' && <h2 class="w-label">This week</h2>}
+      <h2 class="w-label">{W.name}</h2>
       <R {...props} size={size} edit={edit} />
-      {edit && <button class="w-edit-btn w-remove" aria-label={'Remove ' + W.name} onClick={remove}><Icon d="minus" size={14} /></button>}
-      {edit && sizes.length > 1 && <button class="w-edit-btn w-size" aria-label={`${W.name} size: ${SIZE_NAME[size]}. Change size`} onClick={() => setSize(sizes[(sizes.indexOf(size) + 1) % sizes.length])}>{SIZE_NAME[size]}</button>}
+      {edit && <button class="w-edit-btn w-remove" aria-label={'Remove ' + W.name} onClick={() => onRemove(id)}><Icon d="minus" size={14} /></button>}
+      {edit && sizes.length > 1 && <button class="w-edit-btn w-size" aria-label={`${W.name}: ${SIZE_NAME[size]}. Make it ${SIZE_NAME[nextSize].toLowerCase()}`} title={'Make ' + SIZE_NAME[nextSize].toLowerCase()} onClick={() => setSize(nextSize)}><SizeGlyph size={nextSize} /></button>}
     </section>
   );
 }
+
+const EASE = 'cubic-bezier(.32,.72,0,1)';
+const reduced = () => document.querySelector('.app.reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function HomeView({ s, setModal }) {
   const [sheet, setSheet] = useState(null);
   const [edit, setEdit] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [drag, setDrag] = useState(null);
   const name = (s.settings.name || '').split(' ')[0];
   const layout = (s.settings.home || DEFAULT_HOME).filter(([id]) => WIDGETS[id]);
-  const setLayout = (l) => setS({ home: l });
+  const setLayout = (l) => setS({ home: typeof l === 'function' ? l(layout) : l });
   const missing = Object.keys(WIDGETS).filter((id) => !layout.some(([i]) => i === id));
 
-  // Drag to reorder while editing: the widget under your finger trades places with the one you hold.
+  // Motion: every widget glides from where it was to where it is now (reorder, resize, add).
+  const grid = useRef(); const rects = useRef({}); const drag = useRef(null); const first = useRef(true);
+  const key = layout.map(([i, z]) => i + z).join();
+  useLayoutEffect(() => {
+    const els = [...(grid.current?.querySelectorAll('[data-w]') || [])];
+    const anim = !first.current && !reduced();
+    for (const el of els) {
+      const id = el.dataset.w, r = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, p = rects.current[id];
+      if (drag.current?.id === id) { placeDragged(); }
+      else if (anim && p && (p.x !== r.x || p.y !== r.y || p.w !== r.w || p.h !== r.h)) {
+        el.animate([{ transform: `translate(${p.x - r.x}px, ${p.y - r.y}px) scale(${p.w / r.w}, ${p.h / r.h})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 340, easing: EASE });
+        if (p.w !== r.w || p.h !== r.h) [...el.children].forEach((c) => c.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 340, easing: EASE }));
+      } else if (anim && !p) el.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE });
+      rects.current[id] = r;
+    }
+    first.current = false;
+  }, [key, edit]);
+
+  // Drag: the widget lifts and follows your finger exactly; the others make room as you pass over them.
+  const placeDragged = () => {
+    const D = drag.current; if (!D) return;
+    const el = grid.current.querySelector(`[data-w="${D.id}"]`); if (!el) return;
+    const x = D.ox + (D.px - D.x0) - el.offsetLeft, y = D.oy + (D.py - D.y0) - el.offsetTop;
+    el.style.transform = `translate(${x}px, ${y}px) scale(1.03)`;
+  };
   const onDragStart = (e, id) => {
     if (e.button > 0) return;
-    const x0 = e.clientX, y0 = e.clientY; let moved = false;
+    const el = e.currentTarget;
+    const D = { id, el, x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, lifted: false, last: 0 };
     const move = (ev) => {
-      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
-      moved = true; setDrag(id);
-      const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-w]')?.dataset.w;
-      if (over && over !== id) {
-        const cur = (getState().settings.home || DEFAULT_HOME).filter(([i]) => WIDGETS[i]);
-        const from = cur.findIndex(([i]) => i === id), to = cur.findIndex(([i]) => i === over);
-        if (from < 0 || to < 0) return;
-        const next = [...cur]; const [it] = next.splice(from, 1); next.splice(to, 0, it); setS({ home: next });
+      D.px = ev.clientX; D.py = ev.clientY;
+      if (!D.lifted) {
+        if (Math.hypot(D.px - D.x0, D.py - D.y0) < 6) return;
+        D.lifted = true; drag.current = D; el.classList.add('lifted');
+        D.orig = (getState().settings.home || DEFAULT_HOME).filter(([i]) => WIDGETS[i]);
+        D.slots = D.orig.map(([i], k) => ({ k, r: grid.current.querySelector(`[data-w="${i}"]`).getBoundingClientRect() }));
       }
+      placeDragged();
+      if (performance.now() - D.last < 140) return;
+      // Drop positions come from where every widget sat when the drag began, so the layout moving
+      // underneath never changes the answer: no flipping back and forth with mixed sizes.
+      const slot = D.slots.find((x) => D.px >= x.r.left && D.px <= x.r.right && D.py >= x.r.top && D.py <= x.r.bottom);
+      if (!slot) return;
+      const next = D.orig.filter(([i]) => i !== id);
+      next.splice(slot.k, 0, D.orig.find(([i]) => i === id));
+      const cur = (getState().settings.home || DEFAULT_HOME).filter(([i]) => WIDGETS[i]);
+      if (next.map(([i]) => i).join() === cur.map(([i]) => i).join()) return;
+      D.last = performance.now(); setS({ home: next });
     };
-    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setDrag(null); };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (!D.lifted) return;
+      const from = el.style.transform; el.style.transform = ''; el.classList.remove('lifted'); drag.current = null;
+      rects.current[id] = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+      if (!reduced()) el.animate([{ transform: from }, { transform: 'none' }], { duration: 280, easing: EASE });
+    };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  };
+  // Removing: the widget shrinks away first, then the rest close the gap.
+  const onRemove = (id) => {
+    const el = grid.current?.querySelector(`[data-w="${id}"]`);
+    const done = () => setLayout((getState().settings.home || DEFAULT_HOME).filter(([i]) => i !== id && WIDGETS[i]));
+    if (!el || reduced()) return done();
+    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.86)' }], { duration: 180, easing: EASE, fill: 'forwards' }).onfinish = done;
   };
 
   const capture = (html, title) => {
@@ -259,13 +317,13 @@ export function HomeView({ s, setModal }) {
         <header class="home-top">
           <h1 class="h1">{greet()}{name ? `, ${name}` : ''}</h1>
           {edit ? <>
-            {missing.length > 0 && <button class="btn ghost sm" onClick={() => setSheet('add')}><Icon d="plus" size={16} />Add widget</button>}
-            <button class="btn sm" onClick={() => setEdit(false)}>Done</button>
-          </> : <button class="linkish big" onClick={() => setEdit(true)}>Edit</button>}
+            {missing.length > 0 && <button class="ib tinted-soft" aria-label="Add widget" title="Add widget" onClick={() => setSheet('add')}><Icon d="plus" size={20} /></button>}
+            <button class="ib tinted" aria-label="Done editing" title="Done" onClick={() => setEdit(false)}><Icon d="check" size={20} /></button>
+          </> : <button class="ib" aria-label="Edit Home" title="Edit Home" onClick={() => setEdit(true)}><Icon d="apps" size={20} /></button>}
         </header>
-        <div class={'wgrid' + (edit ? ' editing' : '')}>
-          {layout.map(([id, size]) => <Widget key={id} id={id} size={WIDGETS[id].sizes.includes(size) ? size : WIDGETS[id].sizes[0]} props={props} edit={edit} setEdit={setEdit} layout={layout} setLayout={setLayout} dragging={drag === id} onDragStart={onDragStart} />)}
-          {edit && missing.length > 0 && <button class="widget w-S w-add" onClick={() => setSheet('add')}><Icon d="plus" size={24} /><span>Add widget</span></button>}
+        <div ref={grid} class={'wgrid' + (edit ? ' editing' : '')} onClick={(e) => { if (edit && e.target === e.currentTarget) setEdit(false); }}>
+          {layout.map(([id, size]) => <Widget key={id} id={id} size={WIDGETS[id].sizes.includes(size) ? size : WIDGETS[id].sizes[0]} props={props} edit={edit} setEdit={setEdit} layout={layout} setLayout={setLayout} onDragStart={onDragStart} onRemove={onRemove} />)}
+          {edit && missing.length > 0 && <button class="widget w-S w-add" aria-label="Add widget" onClick={() => setSheet('add')}><Icon d="plus" size={28} /></button>}
         </div>
         {!layout.length && !edit && <div class="empty"><span>Your Home is empty</span><button class="btn" onClick={() => setEdit(true)}>Add widgets</button></div>}
       </div>

@@ -25,8 +25,9 @@ export function inkPath(k, live = false) {
   const hl = isHl(k);
   const pressure = !hl && k.p && k.pressure !== false;
   const outline = getStroke(k.pts, {
-    size: k.w, thinning: hl ? 0 : pressure ? 0.6 : 0.15, smoothing: 0.6,
-    streamline: k.st ?? 0.5, simulatePressure: !pressure && !hl, last: !live,
+    size: k.w, thinning: hl ? 0 : pressure ? 0.5 : 0.1, smoothing: 0.7,
+    streamline: Math.min(0.9, (k.st ?? 0.5) + 0.1), simulatePressure: false, last: !live,
+    easing: (t) => Math.sin((t * Math.PI) / 2),
     start: { cap: true }, end: { cap: true }
   });
   const d = toPath(outline);

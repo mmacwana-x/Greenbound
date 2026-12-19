@@ -273,9 +273,9 @@ function Inspector(props) {
     <aside class="insp" aria-label="Details panel">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <div class="seg" role="tablist" aria-label="Panel" style={{ flex: 1 }}>
-          <button role="tab" aria-selected={String(tab === 'details')} onClick={() => ui({ ins: 'details' })}>Details</button>
-          <button role="tab" aria-selected={String(tab === 'sources')} onClick={() => ui({ ins: 'sources' })}>Sources</button>
-          {s.settings.claudeOn && <button role="tab" aria-selected={String(tab === 'claude')} onClick={() => ui({ ins: 'claude' })}><Icon d="sparkle" size={14} />Claude</button>}
+          <button role="tab" aria-label="Details" title="Details" aria-selected={String(tab === 'details')} onClick={() => ui({ ins: 'details' })}><Icon d="inspector" size={18} /></button>
+          <button role="tab" aria-label="Sources" title="Sources" aria-selected={String(tab === 'sources')} onClick={() => ui({ ins: 'sources' })}><Icon d="link" size={18} /></button>
+          {s.settings.claudeOn && <button role="tab" aria-label="Claude" title="Claude" aria-selected={String(tab === 'claude')} onClick={() => ui({ ins: 'claude' })}><Icon d="sparkle" size={18} /></button>}
         </div>
         <button class="ib" aria-label="Close details panel" onClick={() => ui({ insp: false })}><Icon d="x" size={16} /></button>
       </div>
