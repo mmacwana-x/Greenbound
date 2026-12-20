@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CalendarsSheet as Calendars } from './calendars.jsx';
+import { copyAll, pasteAll } from './transfer.js';
 import { ui, update, updUnit, settings as setS, getVersions, restoreVersion, replaceAll, undo, saveStatus, trash } from './store.js';
-import { Dialog, Icon, Switch, Field, toast } from './ui.jsx';
+import { Dialog, Icon, Switch, Field, toast, Slider } from './ui.jsx';
 import { exportAll } from './export.js';
 import { plain, tagsOf, blankUnit, UNIT_TEMPLATES } from './model.js';
 import { PasscodeSheet, makeNote } from './views/notes.jsx';
@@ -61,6 +62,12 @@ function Settings({ s, modal, close, setModal }) {
                 <label class="num-field"><input type="number" min="20" max="120" value={st.period} aria-label="Minutes per class period" onChange={(e) => setS({ period: +e.currentTarget.value || 50 })} />min</label>
               </Row>
               <Row name="Storage" note={persistNote()} />
+              <Row name={matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'Bring work from Safari' : 'Move work to the Home Screen app'} note="iPadOS keeps Safari and the Home Screen app separate. Copy in one, paste in the other. Nothing is overwritten.">
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button class="ib" aria-label="Copy all my work" title="Copy all my work" onClick={async () => { try { const r = await copyAll(); toast(`Copied ${r.notes} notes and ${r.units} units` + (r.skipped ? `, ${r.skipped} large files left out` : '') + '. Paste in the other copy.'); } catch { toast('Couldn’t copy. Try again.'); } }}><Icon d="copy" size={20} /></button>
+                  <button class="ib tinted" aria-label="Paste work here" title="Paste work here" onClick={async () => { try { const c = await pasteAll(); toast(`Added ${c.notes} notes and ${c.units} units`, { label: 'Undo', run: undo }); } catch (e) { toast(e.message === 'denied' ? 'Allow Paste to bring your work in.' : 'Nothing to paste. Copy your work in the other copy first.'); } }}><Icon d="paste" size={20} /></button>
+                </div>
+              </Row>
               <Row name="Recently deleted" note="Kept for 30 days."><button class="btn ghost sm" onClick={() => { ui({ view: 'notes', notesFilter: 'trash' }); close(); }}>Open</button></Row>
             </div>}
             {tab === 'appearance' && <>
@@ -101,8 +108,8 @@ function Settings({ s, modal, close, setModal }) {
                 <div class="seg" role="radiogroup" aria-label="What draws">{[['auto', 'Automatic'], ['off', 'Pencil only'], ['on', 'Finger too']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(pen.finger === k)} onClick={() => setPen({ finger: k })}>{n}</button>)}</div>
               </Row>
               <Row name="Pressure" note="Press harder for a thicker line."><Switch on={pen.pressure} onChange={(v) => setPen({ pressure: v })} label="Pressure" /></Row>
-              <Row name="Thickness" note="Pen size on the board."><label class="num-field"><input type="range" min="1" max="14" step="0.5" value={pen.size} onInput={(e) => setPen({ size: +e.currentTarget.value })} style={{ width: 140, accentColor: 'var(--tint)' }} aria-label="Pen thickness" />{pen.size}</label></Row>
-              <Row name="Stability" note="Smooths shaky lines. Higher feels steadier, lower follows exactly."><label class="num-field"><input type="range" min="0" max="0.9" step="0.05" value={pen.stability} onInput={(e) => setPen({ stability: +e.currentTarget.value })} style={{ width: 140, accentColor: 'var(--tint)' }} aria-label="Stability" />{Math.round(pen.stability * 100)}</label></Row>
+              <Row name="Thickness" note="Pen size on the board."><Slider min={1} max={14} step={0.5} value={pen.size} onChange={(v) => setPen({ size: v })} label="Pen thickness" style={{ width: 240 }} /></Row>
+              <Row name="Stability" note="Smooths shaky lines. Higher feels steadier, lower follows exactly."><Slider min={0} max={0.9} step={0.05} value={pen.stability} onChange={(v) => setPen({ stability: v })} label="Stability" format={(v) => Math.round(v * 100)} style={{ width: 240 }} /></Row>
               <Row name="Scribble" note="Write with Pencil in any text field. Turn it on in iPad Settings › Apple Pencil." />
             </div>; })()}
             {tab === 'planning' && <div class="rows">

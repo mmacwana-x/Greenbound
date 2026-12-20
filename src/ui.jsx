@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { IC } from './icons.js';
 import { hydrate, openFile } from './files.js';
+import { onHide } from './store.js';
 
 export function Icon({ d, size = 20, fill = false }) {
   const sw = size >= 18 ? 1.75 : 2;
@@ -184,8 +185,10 @@ export function Editable({ html, onChange, ph, style, class: cls = '', label, si
     if (ref.current && !focused.current && ref.current.innerHTML !== (html || '')) { ref.current.innerHTML = html || ''; hydrate(ref.current); }
   }, [html]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const commitR = useRef(); useEffect(() => onHide(() => commitR.current?.()), []);
   const clean = () => ref.current.innerHTML.replace(/\u200B/g, '').replace(/<br>$/, '').replace(/ src="blob:[^"]*"/g, '');
   const commit = () => { if (ref.current) { clearTimeout(timer.current); const h = clean(); if (h !== html) onChange(h); } };
+  commitR.current = () => { if (timer.current || focused.current) commit(); };
   return (
     <div ref={ref} class={'ed ' + cls} style={style} contentEditable data-ph={ph} role="textbox" aria-label={label || ph} aria-multiline={single ? 'false' : 'true'}
       onFocus={() => { focused.current = true; }}
@@ -221,6 +224,8 @@ export function Editable({ html, onChange, ph, style, class: cls = '', label, si
 export function Field({ value, onChange, ph, class: cls = '', style, label, type = 'text', id }) {
   const [v, setV] = useState(value ?? '');
   useEffect(() => setV(value ?? ''), [value]);
+  const live = useRef(); live.current = () => { if (v !== (value ?? '')) onChange(type === 'number' ? Number(v) : v); };
+  useEffect(() => onHide(() => live.current()), []);
   return <input id={id} class={'field ' + cls} style={style} type={type} value={v} placeholder={ph} aria-label={label || ph}
     onInput={(e) => setV(e.currentTarget.value)} onBlur={() => { if (v !== value) onChange(type === 'number' ? Number(v) : v); }}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
@@ -256,4 +261,47 @@ export function useSize() {
   const [sz, setSz] = useState(sizeOf);
   useEffect(() => { const f = () => setSz(sizeOf()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
   return sz;
+}
+
+// A slider that follows a finger or Pencil anywhere on the track. While dragging it only repaints itself;
+// the app hears about the value a few times a second (`every` ms) and once more on release.
+export function Slider({ value, min, max, step = 1, onChange, label, format = (v) => v, every = 120, style }) {
+  const rail = useRef(), thumb = useRef(), fill = useRef(), out = useRef(), host = useRef();
+  const cur = useRef(value), sent = useRef(value), lastAt = useRef(0), later = useRef(), drag = useRef(false);
+  const pct = (v) => ((v - min) / (max - min)) * 100;
+  const paint = (v) => {
+    const p = pct(v) + '%';
+    if (thumb.current) thumb.current.style.left = p;
+    if (fill.current) fill.current.style.width = p;
+    if (out.current) out.current.textContent = format(v);
+    host.current?.setAttribute('aria-valuenow', v); host.current?.setAttribute('aria-valuetext', String(format(v)));
+  };
+  // Outside changes (another screen, Undo) move the slider; our own echoes from a moment ago don't.
+  useEffect(() => { if (!drag.current && performance.now() - lastAt.current > 400 && value !== cur.current) { cur.current = sent.current = value; paint(value); } }, [value]);
+  const send = () => { clearTimeout(later.current); lastAt.current = performance.now(); if (cur.current !== sent.current) { sent.current = cur.current; onChange(cur.current); } };
+  useEffect(() => () => { if (cur.current !== sent.current) send(); }, []);
+  const set = (raw, final) => {
+    const v = +Math.min(max, Math.max(min, Math.round((raw - min) / step) * step + min)).toFixed(4);
+    if (v !== cur.current) { cur.current = v; paint(v); }
+    if (final || performance.now() - lastAt.current > every) send();
+    else { clearTimeout(later.current); later.current = setTimeout(send, every); }
+  };
+  const at = (e) => { const r = rail.current.getBoundingClientRect(); return min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (max - min); };
+  const end = (e) => { if (!drag.current) return; drag.current = false; host.current.classList.remove('dragging'); set(cur.current, true); };
+  return (
+    <span ref={host} class="slider" role="slider" tabIndex={0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={String(format(value))} style={style}
+      onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); host.current.setPointerCapture(e.pointerId); host.current.focus({ preventScroll: true }); drag.current = true; host.current.classList.add('dragging'); set(at(e)); }}
+      onPointerMove={(e) => { if (drag.current) set(at(e)); }}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+      onKeyDown={(e) => {
+        const big = (max - min) / 10, k = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: big, PageDown: -big }[e.key];
+        if (k != null) { e.preventDefault(); set(cur.current + k, true); } else if (e.key === 'Home') { e.preventDefault(); set(min, true); } else if (e.key === 'End') { e.preventDefault(); set(max, true); }
+      }}>
+      <span class="sl-rail" ref={rail}>
+        <span class="sl-track"><span class="sl-fill" ref={fill} style={{ width: pct(value) + '%' }} /></span>
+        <span class="sl-thumb" ref={thumb} style={{ left: pct(value) + '%' }} />
+      </span>
+      <output class="sl-out" ref={out} aria-hidden="true">{format(value)}</output>
+    </span>
+  );
 }

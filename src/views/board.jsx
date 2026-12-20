@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ui, updUnit, undo, redo, canUndo, canRedo, settings as setS } from '../store.js';
 import { inkPath, inkColor, isHl, PEN_COLORS, HL_COLORS, PEN_DEFAULTS } from '../ink.js';
-import { Icon, toast, openContext } from '../ui.jsx';
+import { Icon, toast, openContext, Slider } from '../ui.jsx';
 import { STAGES, uid, blankLesson } from '../model.js';
 import { fileUrl, saveFile, recognize } from '../files.js';
 import { pickFile } from '../capture.jsx';
@@ -427,9 +427,9 @@ function PenSettings({ kind, pen, setPen, onClose }) {
       <div class="swatches" role="radiogroup" aria-label="Color">
         {colors.map(([c, n]) => <button key={c} role="radio" aria-label={n} aria-checked={String(cur === c)} style={{ background: inkColor({ color: c }) }} onClick={() => setPen(hl ? { hlColor: c } : { color: c })} />)}
       </div>
-      <label class="slider-row"><span>Thickness</span><input type="range" min={hl ? 8 : 1} max={hl ? 36 : 14} step="0.5" value={size} onInput={(e) => setPen(hl ? { hlSize: +e.currentTarget.value } : { size: +e.currentTarget.value })} /><span class="num">{size}</span></label>
+      <div class="slider-row"><span>Thickness</span><Slider key={hl ? 'h' : 'p'} min={hl ? 8 : 1} max={hl ? 36 : 14} step={0.5} value={size} every={50} onChange={(v) => setPen(hl ? { hlSize: v } : { size: v })} label="Thickness" /></div>
       {!hl && <>
-        <label class="slider-row"><span>Stability</span><input type="range" min="0" max="0.9" step="0.05" value={pen.stability} onInput={(e) => setPen({ stability: +e.currentTarget.value })} /><span class="num">{Math.round(pen.stability * 100)}</span></label>
+        <div class="slider-row"><span>Stability</span><Slider min={0} max={0.9} step={0.05} value={pen.stability} every={50} onChange={(v) => setPen({ stability: v })} label="Stability" format={(v) => Math.round(v * 100)} /></div>
         <label class="slider-row"><span>Pressure</span><span style={{ flex: 1 }} /><button class="switch" role="switch" aria-checked={String(pen.pressure)} aria-label="Pressure changes thickness" onClick={() => setPen({ pressure: !pen.pressure })}><span /></button></label>
       </>}
     </div>

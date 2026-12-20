@@ -42,10 +42,21 @@ export const saveStatus = { saving: false, at: null, error: null };
 
 function emit() { subs.forEach((f) => f(state)); }
 
+let pending = false;
+// Save now instead of waiting: called when the app goes to the background or is about to close,
+// because iPadOS can end a Home Screen app at any moment after that.
+const hideHooks = new Set();
+// Open editors register here so their last keystrokes are handed over before the save.
+export function onHide(fn) { hideHooks.add(fn); return () => hideHooks.delete(fn); }
+export function flushSave() { hideHooks.forEach((f) => { try { f(); } catch {} }); if (pending) { clearTimeout(saveTimer); return doSave(); } return Promise.resolve(); }
 function scheduleSave() {
   clearTimeout(saveTimer);
-  saveStatus.saving = true;
-  saveTimer = setTimeout(async () => {
+  saveStatus.saving = true; pending = true;
+  saveTimer = setTimeout(doSave, 250);
+}
+async function doSave() {
+  pending = false;
+  {
     try {
       await dbPut('kv', 'state', state);
       const now = Date.now();
@@ -55,9 +66,16 @@ function scheduleSave() {
         await dbPut('kv', 'versions', versions);
       }
       saveStatus.saving = false; saveStatus.at = now; saveStatus.error = null;
-    } catch (e) { saveStatus.error = String(e); }
+    } catch (e) { saveStatus.error = String(e); pending = true; }
     emit();
-  }, 400);
+  }
+}
+if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+  addEventListener('pagehide', () => flushSave());
+  addEventListener('blur', () => flushSave());
+  // Ask the system to keep this app's storage instead of clearing it when space runs low.
+  navigator.storage?.persist?.().catch(() => {});
 }
 
 export async function init() {
