@@ -28,7 +28,8 @@ import { SlidesView, Presenter } from './views/slides.jsx';
 import { HomeView, Splash } from './views/home.jsx';
 import { Modals } from './modals.jsx';
 import { useSync } from './account.jsx';
-import { providerName } from './sync.js';
+import { LiquidTabs, FnMenu } from './liquid.jsx';
+import { providerName, syncNow } from './sync.js';
 
 const VIEWS = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['notes', 'Notes', 'notebook'], ['map', 'Board', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
 const UNIT_VIEWS = ['map', 'doc', 'lesson', 'cal', 'slides'];
@@ -188,39 +189,36 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
       </header>
     );
   }
+  const page = view === 'book' || view === 'wb' ? 'library' : view;
+  const bad = saveStatus.error || sync.phase === 'error' || sync.phase === 'signed-out';
+  const syncShort = !sync.account ? 'Off' : sync.phase === 'idle' ? 'On' : sync.phase === 'syncing' ? '…' : sync.phase === 'error' || sync.phase === 'signed-out' ? 'Paused' : 'Set up';
+  const sections = [
+    { id: 'account', name: 'Account', icon: 'account', status: syncShort, tone: bad ? 'bad' : sync.phase === 'idle' ? 'ok' : '', items: [
+      ...(sync.account && sync.phase === 'idle' ? [['Sync now', 'sync', () => syncNow()]] : []),
+      [sync.account ? 'Account and sync' : 'Sign in to sync', 'account', () => setModal({ kind: 'settings', tab: 'account' })],
+      [saveStatus.error ? 'Couldn’t save: details' : 'Version history', saveStatus.error ? 'cloudOff' : 'history', () => setModal({ kind: 'history' })]
+    ] },
+    { id: 'send', name: 'Send and share', icon: 'share', items: [
+      ['Mail', 'mail', () => openApp('mail')],
+      ['Calendar', 'calCheck', () => openApp('gcal')],
+      ['Google Classroom', 'classroom', () => openApp('classroom')],
+      ['Share and export', 'share', () => setModal({ kind: 'share' })]
+    ] }
+  ];
+  const quick = [
+    ['Search everything (⌘K)', 'search', () => setModal({ kind: 'search' })],
+    ...(st.claudeOn ? [['Ask Claude', 'sparkle', toggleClaude]] : []),
+    ['Standards library', 'book', () => setModal({ kind: 'standards' })],
+    ['Settings (⌘,)', 'settings', () => setModal({ kind: 'settings' })]
+  ];
   return (
-    <header class="header">
-      <div class="group" role="group" aria-label="Plan" style={{ flex: 1, flexDirection: lefty ? 'row-reverse' : 'row' }}>
-        <button class="ib" aria-label={lefty ? 'Details panel' : railLabel} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={leftToggle}><Icon d="sidebar" /></button>
-        <div class="capsule">
-          <div role="tablist" aria-label="Views" style={{ display: 'flex', gap: 2 }}>
-            {VIEWS.map(([id, name, d], i) => (
-              <button key={id} class="cb" role="tab" aria-selected={String(view === id || (id === 'library' && (view === 'book' || view === 'wb')))} aria-label={name} title={`${name} (⌘${i + 1})`} onClick={() => { ui({ view: id }); setPop(null); }}>
-                <Icon d={d} size={18} />{(view === id || (id === 'library' && (view === 'book' || view === 'wb'))) && <span class="tab-label">{name}</span>}
-              </button>
-            ))}
-          </div>
-          <span class="div" aria-hidden="true" />
-          <button class="cb" aria-label="Search everything (⌘K)" title="Search (⌘K)" onClick={() => setModal({ kind: 'search' })}><Icon d="search" size={18} /></button>
-          {st.claudeOn && <button class="cb" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={toggleClaude}><Icon d="sparkle" size={18} /></button>}
-          <button class="cb" aria-label="Settings" title="Settings (⌘,)" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" size={18} /></button>
-        </div>
-      </div>
-      <div class="group" role="group" aria-label="Connect and share" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
-        <div class="capsule" style={{ position: 'relative' }}>
-          {size === 'mid' ? (
-            <button class="cb live" aria-label="Saved status and connected apps" aria-haspopup="menu" aria-expanded={String(menu === 'apps' || !!pop)} onClick={() => setMenu(menu === 'apps' ? null : 'apps')}><Icon d={saveStatus.error ? 'cloudOff' : 'apps'} size={18} /></button>
-          ) : apps.map(([id, label, d]) => (
-            <button key={id} class={'cb ' + (id === 'classroom' ? 'dim' : 'live')} aria-label={label} title={label} aria-expanded={String(pop === id)}
-              onClick={() => openApp(id)}><Icon d={d} size={18} /></button>
-          ))}
-          {menu === 'apps' && <Menu label="Saved status and connected apps" onClose={() => setMenu(null)} style={{ top: 48, [lefty ? 'left' : 'right']: 0 }} items={appItems} />}
-          <span class="div" aria-hidden="true" />
-          <button class="cb live" aria-label="Share and export" title="Share and export" onClick={() => setModal({ kind: 'share' })}><Icon d="share" size={18} /></button>
-        </div>
-        <button class="present" aria-label={unit ? 'Present the question board' : 'Start a unit to present'} disabled={!unit} style={{ opacity: unit ? 1 : 0.35 }} onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
-        <button class="ib" aria-label={lefty ? railLabel : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} disabled={lefty ? view === 'home' : !inspOk} style={{ opacity: (lefty ? view === 'home' : !inspOk) ? 0.35 : 1 }} onClick={rightToggle}><Icon d="inspector" /></button>
-      </div>
+    <header class="header" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
+      <button class="ib glass-cap" aria-label={lefty ? 'Details panel' : railLabel} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={leftToggle}><Icon d="sidebar" /></button>
+      <LiquidTabs label="Pages" items={VIEWS.map(([id, name, d], i) => [id, name, d, { title: `${name} (⌘${i + 1})` }])} current={page} onPick={(id) => { ui({ view: id }); setPop(null); }} />
+      <span style={{ flex: 1 }} />
+      <FnMenu label="Menu" sections={sections} quick={quick} badge={bad ? 'bad' : null} align={lefty ? 'left' : 'right'} />
+      <button class="present" aria-label={unit ? 'Present the question board' : 'Start a unit to present'} disabled={!unit} style={{ opacity: unit ? 1 : 0.35 }} onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
+      <button class="ib glass-cap" aria-label={lefty ? railLabel : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} disabled={lefty ? view === 'home' : !inspOk} style={{ opacity: (lefty ? view === 'home' : !inspOk) ? 0.35 : 1 }} onClick={rightToggle}><Icon d="inspector" /></button>
     </header>
   );
 }
@@ -230,15 +228,15 @@ function TabBar({ view }) {
   const [more, setMore] = useState(false);
   const main = ['home', 'library', 'map', 'doc'];
   const rest = VIEWS.filter((v) => !main.includes(v[0]));
-  const inRest = rest.some((v) => v[0] === view);
+  const page = view === 'book' || view === 'wb' ? 'library' : view;
+  const extra = rest.find((v) => v[0] === page);
+  const items = [...VIEWS.filter((v) => main.includes(v[0])), ...(extra ? [extra] : [])];
   return (
-    <nav class="tabbar" aria-label="Views">
-      {VIEWS.filter((v) => main.includes(v[0])).map(([id, name, d]) => (
-        <button key={id} aria-current={view === id || (id === 'library' && (view === 'book' || view === 'wb')) ? 'page' : 'false'} onClick={() => ui({ view: id })}><Icon d={d} size={22} /><span>{name}</span></button>
-      ))}
-      <div style={{ position: 'relative', flex: 1, display: 'flex' }}>
-        <button aria-current={inRest ? 'page' : 'false'} aria-haspopup="menu" aria-expanded={String(more)} onClick={() => setMore(!more)}><Icon d={inRest ? VIEWS.find((v) => v[0] === view)[2] : 'more'} size={22} /><span>{inRest ? VIEWS.find((v) => v[0] === view)[1] : 'More'}</span></button>
-        {more && <Menu label="More views" onClose={() => setMore(false)} style={{ bottom: 60, right: 4, top: 'auto' }} items={rest.map(([id, name, d]) => [name, d, () => ui({ view: id }), { checked: view === id }])} />}
+    <nav class="tabbar" aria-label="Pages">
+      <LiquidTabs label="Pages" stacked labels="all" size={22} items={items} current={page} onPick={(id) => ui({ view: id })} />
+      <div class="tab-more">
+        <button aria-haspopup="menu" aria-expanded={String(more)} aria-label="More pages" onClick={() => setMore(!more)}><Icon d="more" size={22} /><span>More</span></button>
+        {more && <Menu label="More pages" onClose={() => setMore(false)} style={{ bottom: 64, right: 4, top: 'auto' }} items={rest.map(([id, name, d]) => [name, d, () => ui({ view: id }), { checked: view === id }])} />}
       </div>
     </nav>
   );

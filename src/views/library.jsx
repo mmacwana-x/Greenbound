@@ -47,7 +47,7 @@ function remove(it) {
   toast('Moved to Recently deleted', { label: 'Undo', run: undo });
 }
 
-function Cover({ it, folders, onRename }) {
+function Cover({ it, folders, onRename, onColor }) {
   const color = it.color || '#5C6862';
   const menu = () => [
     [it.fav ? 'Remove from favorites' : 'Add to favorites', 'star', () => setOn(it, { fav: !it.fav })],
@@ -56,7 +56,7 @@ function Cover({ it, folders, onRename }) {
     ...(it.type === 'note' && !it.obj?.locked ? [['Make review cards', 'cards', () => cardsFromNoteAction(it.obj)], ['Map this note', 'canvas', () => mapNoteAction(it.obj)], null] : []),
     ...folders.filter((f) => f.id !== it.folder).map((f) => ['Move to ' + f.name, 'folder', () => setOn(it, { folder: f.id })]),
     ...(it.folder ? [['Take out of folder', 'folder', () => setOn(it, { folder: null })]] : []),
-    ...(it.type !== 'note' ? [null, ...COVERS.slice(0, 6).map((c, i) => ['Cover ' + ['forest', 'sage', 'blue', 'lilac', 'clay', 'brass'][i], 'palette', () => setOn(it, { color: c })])] : []),
+    ...(it.type !== 'note' ? [['Cover color', 'palette', () => onColor(it)]] : []),
     null,
     ['Delete', 'trash', () => remove(it), { destructive: true }]
   ];
@@ -130,7 +130,7 @@ export function LibraryView({ s, setModal }) {
           <label class="lib-search"><Icon d="search" size={18} /><input type="search" aria-label="Search, handwriting included" placeholder="Search, handwriting included" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
           <button class="ib" aria-label={sort === 'name' ? 'Sorted by name. Sort by date' : 'Sorted by date. Sort by name'} title="Sort" onClick={() => { const v = sort === 'name' ? 'recent' : 'name'; setSort(v); ui({ libSort: v }); }}><Icon d="sort" size={20} /></button>
         </div>
-        {list.length ? <div class="lib-grid">{list.map((it) => <Cover key={it.type + it.id} it={it} folders={folders} onRename={(x) => setDlg({ kind: 'rename', it: x })} />)}</div>
+        {list.length ? <div class="lib-grid">{list.map((it) => <Cover key={it.type + it.id} it={it} folders={folders} onRename={(x) => setDlg({ kind: 'rename', it: x })} onColor={(x) => setDlg({ kind: 'color', it: x })} />)}</div>
           : <div class="empty" style={{ marginTop: 64 }}><Icon d={qq ? 'search' : 'library'} size={28} /><span>{qq ? 'Nothing matches. Handwriting is searchable once you tap Search in a notebook.' : 'Nothing here yet. Tap + to start a notebook or import a PDF.'}</span></div>}
       </section>
       <div class="lib-add">
@@ -146,6 +146,13 @@ export function LibraryView({ s, setModal }) {
       {dlg?.kind === 'book' && <NewBook close={() => setDlg(null)} folder={folder} />}
       {dlg?.kind === 'folder' && <FolderDialog f={dlg.f} close={() => setDlg(null)} />}
       {dlg?.kind === 'rename' && <Rename it={dlg.it} close={() => setDlg(null)} />}
+      {dlg?.kind === 'color' && (
+        <Dialog title="Cover color" onClose={() => setDlg(null)} width={360}>
+          <div class="cover-pick" role="radiogroup" aria-label="Cover color">
+            {COVERS.map((c) => <button key={c} role="radio" aria-checked={String(dlg.it.color === c)} aria-label={c} style={{ background: c }} onClick={() => { setOn(dlg.it, { color: c }); setDlg(null); }} />)}
+          </div>
+        </Dialog>
+      )}
       {dlg?.kind === 'review' && <ReviewSheet s={s} close={() => setDlg(null)} />}
     </div>
   );

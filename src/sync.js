@@ -45,6 +45,15 @@ async function call(acct, url, opts = {}) {
   if (r.status === 401) throw new AuthError('Signed out');
   return r;
 }
+// Turn Google's error into a sentence that says what to do.
+async function driveError(r) {
+  let reason = '', msg = '';
+  try { const j = await r.json(); reason = j.error?.errors?.[0]?.reason || j.error?.status || ''; msg = j.error?.message || ''; } catch {}
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(reason + msg)) return new Error('Turn on the Google Drive API for your Greenbound project (Google Cloud › APIs & Services › Library › Google Drive API), then try again.');
+  if (/insufficient|PERMISSION_DENIED|scope/i.test(reason + msg)) return new Error('Google didn’t give Greenbound its Drive folder. Sign in again and check the box for Google Drive.');
+  if (r.status === 429 || /rateLimit/i.test(reason)) return new Error('Google is busy. Try again in a minute.');
+  return new Error(`Google Drive said: ${msg || r.status}`);
+}
 
 const PROVIDERS = {
   gdrive: {
@@ -56,7 +65,8 @@ const PROVIDERS = {
     },
     async finish(pending, params) {
       const acct = { provider: 'gdrive', clientId: pending.clientId, token: params.get('access_token'), expires: Date.now() + (+params.get('expires_in') || 3600) * 1000 };
-      if (!acct.token) throw new Error(params.get('error') || 'Sign-in didn’t finish');
+      if (!acct.token) throw new Error(params.get('error') === 'access_denied' ? 'Sign-in was cancelled.' : 'Sign-in didn’t finish. Try again.');
+      if (!/drive\.appdata/.test(params.get('scope') || '')) throw new Error('Greenbound needs its own Drive folder to sync. Sign in again and check the box for Google Drive.');
       const me = await (await call(acct, 'https://www.googleapis.com/oauth2/v3/userinfo')).json();
       return { ...acct, name: me.name || '', email: me.email || '' };
     },
@@ -66,13 +76,13 @@ const PROVIDERS = {
       if (this.ids.has(name)) return this.ids.get(name);
       const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name='${name}' and trashed=false`, fields: 'files(id)' });
       const r = await call(acct, 'https://www.googleapis.com/drive/v3/files?' + q);
-      if (!r.ok) throw new Error('Google Drive: ' + r.status);
+      if (!r.ok) throw await driveError(r);
       const id = (await r.json()).files?.[0]?.id || null; if (id) this.ids.set(name, id); return id;
     },
     async get(acct, path) {
       const id = await this.idOf(acct, path.replace(/\//g, '-')); if (!id) return null;
       const r = await call(acct, `https://www.googleapis.com/drive/v3/files/${id}?alt=media`);
-      if (r.status === 404) { this.ids.delete(path); return null; } if (!r.ok) throw new Error('Google Drive: ' + r.status);
+      if (r.status === 404) { this.ids.delete(path); return null; } if (!r.ok) throw await driveError(r);
       return r.arrayBuffer();
     },
     async put(acct, path, bytes) {
@@ -85,8 +95,9 @@ const PROVIDERS = {
         r = await call(acct, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
         if (r.ok) this.ids.set(name, (await r.clone().json()).id);
       }
-      if (!r.ok) throw new Error('Google Drive: ' + r.status);
-    }
+      if (!r.ok) throw await driveError(r);
+    },
+    async exists(acct, path) { return !!(await this.idOf(acct, path.replace(/\//g, '-'))); }
   },
   // A plain GET/PUT folder, used by Greenbound's own tests (turned on with localStorage 'gb-sync-mock' = a URL).
   mock: {
@@ -95,7 +106,8 @@ const PROVIDERS = {
     async finish() {},
     async refresh() { return true; },
     async get(acct, path) { const r = await fetch(acct.base + path); if (r.status === 404) return null; if (!r.ok) throw new Error('Test: ' + r.status); return r.arrayBuffer(); },
-    async put(acct, path, bytes) { const r = await fetch(acct.base + path, { method: 'PUT', body: bytes }); if (!r.ok) throw new Error('Test: ' + r.status); }
+    async put(acct, path, bytes) { const r = await fetch(acct.base + path, { method: 'PUT', body: bytes }); if (!r.ok) throw new Error('Test: ' + r.status); },
+    async exists(acct, path) { return (await fetch(acct.base + path, { method: 'HEAD' })).ok; }
   }
 };
 export const providerName = (p) => PROVIDERS[p]?.name || p;
@@ -109,8 +121,8 @@ const saveAcct = () => dbPut('kv', 'account', acct);
 
 export async function signIn(provider) {
   if (provider === 'mock') {
-    acct = { provider: 'mock', base: localStorage.getItem('gb-sync-mock'), name: 'Test', email: 'test folder', token: 'x', expires: Infinity };
-    await saveAcct(); tell({ account: view(), phase: 'needs-pass' }); return;
+    const base = localStorage.getItem('gb-sync-mock'), who = localStorage.getItem('gb-sync-mock-user') || 'test@example.com';
+    await adopt({ provider: 'mock', base, name: 'Test', email: who, token: 'x', expires: Infinity }); return;
   }
   const id = appIdFor(provider);
   if (!id) throw new Error('Add the app ID first (Account › Set up sign-in).');
@@ -128,30 +140,54 @@ export async function finishSignIn() {
   if (params.get('state') !== pending.st) throw new Error('Sign-in was interrupted. Try again.');
   if (params.get('error')) throw new Error(params.get('error_description') || 'Sign-in was cancelled.');
   const got = await PROVIDERS[pending.provider].finish(pending, params);
+  await adopt(got);
+  return true;
+}
+// This device holds one person's work. Signing in as someone else never mixes their work with what's here.
+async function adopt(got) {
   const same = acct && acct.provider === got.provider && acct.email === got.email;
   acct = { ...(same ? acct : {}), ...got };
   await saveAcct();
   if (!same) { key = null; await dbDel('kv', 'synckey'); await dbDel('kv', 'syncbase'); }
+  const owner = await dbGet('kv', 'owner');
+  if (owner && owner !== acct.email) { tell({ account: view(), phase: 'other-owner', owner, error: null }); return; }
   tell({ account: view(), phase: key ? 'idle' : 'needs-pass', error: null });
-  if (key) syncNow();
-  return true;
+  if (key) syncNow(); else probe();
+}
+// Is there already a cloud copy? Decides whether you're choosing a passphrase or typing an existing one.
+async function probe() {
+  try { await fresh(); tell({ remote: await PROVIDERS[acct.provider].exists(acct, DATA_FILE), error: null }); }
+  catch (e) { tell(e instanceof AuthError ? { phase: 'signed-out', error: 'Sign in again to keep syncing.' } : { error: e.message }); }
+}
+// The other person's work leaves this device (it stays in their own Drive), then yours comes down.
+export async function replaceDeviceWork() {
+  const db = await idb();
+  await new Promise((res) => { const tx = db.transaction(['kv', 'files'], 'readwrite'); const kv = tx.objectStore('kv'); kv.delete('state'); kv.delete('versions'); kv.delete('syncbase'); kv.delete('synckey'); kv.delete('owner'); tx.objectStore('files').clear(); tx.oncomplete = res; });
+  location.reload();
 }
 const view = () => acct && { provider: acct.provider, name: acct.name, email: acct.email, expired: acct.expires < Date.now() && !acct.refresh };
 
 // First device: choose a passphrase. Other devices: type the same one; it's checked against the cloud copy.
 export async function setPassphrase(pass) {
   tell({ phase: 'checking', error: null });
-  const P = PROVIDERS[acct.provider];
-  await fresh();
-  const remote = await P.get(acct, DATA_FILE);
-  const salt = (remote && saltOf(remote)) || crypto.getRandomValues(new Uint8Array(16));
-  const k = await deriveKey(pass, salt);
-  if (remote) { try { await unseal(remote, k); } catch { tell({ phase: 'needs-pass', error: 'That passphrase doesn’t match the one used on your other devices.' }); return false; } }
-  key = k;
-  await dbPut('kv', 'synckey', { salt, raw: new Uint8Array(await crypto.subtle.exportKey('raw', k)) });
-  tell({ phase: 'idle' });
-  await syncNow();
-  return true;
+  try {
+    const P = PROVIDERS[acct.provider];
+    await fresh();
+    const remote = await P.get(acct, DATA_FILE);
+    const salt = (remote && saltOf(remote)) || crypto.getRandomValues(new Uint8Array(16));
+    const k = await deriveKey(pass, salt);
+    if (remote) { try { await unseal(remote, k); } catch { tell({ phase: 'needs-pass', remote: true, error: 'That isn’t the passphrase you chose on your first device.' }); return false; } }
+    key = k;
+    await dbPut('kv', 'synckey', { salt, raw: new Uint8Array(await crypto.subtle.exportKey('raw', k)) });
+    await dbPut('kv', 'owner', acct.email);
+    tell({ phase: 'idle' });
+    await syncNow();
+    return true;
+  } catch (e) {
+    if (e instanceof AuthError) { acct.expires = 0; await saveAcct(); tell({ phase: 'signed-out', account: view(), error: 'Your Google sign-in ended. Sign in again.' }); }
+    else tell({ phase: 'needs-pass', error: navigator.onLine ? (e.message || String(e)) : 'You’re offline. Connect, then try again.' });
+    return false;
+  }
 }
 export async function signOut(eraseHere) {
   await dbDel('kv', 'account'); await dbDel('kv', 'synckey'); await dbDel('kv', 'syncbase');
@@ -279,8 +315,10 @@ export async function startSync() {
   acct = (await dbGet('kv', 'account')) || null;
   const k = await dbGet('kv', 'synckey');
   if (k) key = await crypto.subtle.importKey('raw', k.raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  tell({ account: view(), phase: !acct ? 'off' : !key ? 'needs-pass' : acct.expires < Date.now() && !acct.refresh ? 'signed-out' : 'idle' });
-  try { await finishSignIn(); } catch (e) { tell({ phase: 'error', error: e.message }); }
+  const owner = await dbGet('kv', 'owner');
+  tell({ account: view(), owner, phase: !acct ? 'off' : owner && owner !== acct.email ? 'other-owner' : !key ? 'needs-pass' : acct.expires < Date.now() && !acct.refresh ? 'signed-out' : 'idle' });
+  try { await finishSignIn(); } catch (e) { tell({ phase: acct ? 'signed-out' : 'off', error: e.message }); }
+  if (acct && !key && syncState.phase === 'needs-pass') probe();
   if (acct && key) syncNow();
   // After you stop editing for a few seconds, when you leave the app, when you come back, and when you're back online.
   subscribe((s) => {

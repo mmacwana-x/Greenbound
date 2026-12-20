@@ -59,7 +59,7 @@ function Settings({ s, modal, close, setModal }) {
         <div class="settings-body">
           <div class="dh"><h2>{TABS.find((x) => x[0] === tab)[1]}</h2><button class="ib" style={{ background: 'var(--card)' }} aria-label="Close settings" onClick={close}><Icon d="x" size={16} /></button></div>
           <div class="db" style={{ flex: 1 }}>
-            {tab === 'account' && <AccountSettings Row={Row} />}
+            {tab === 'account' && <AccountSettings />}
             {tab === 'general' && <div class="rows">
               <div class="field-row">
                 <label class="label" for="nm">Your name</label>
