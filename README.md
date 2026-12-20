@@ -1,6 +1,29 @@
-# Greenbound (beta 0.1)
+# Greenbound (beta 4)
 
 A lesson-planning app for iPad: notes, a unit mind map, a backward-design (UbD) plan, lessons, pacing, slides and a question board in one place. It installs from Safari to the Home Screen and works offline.
+
+## Release notes
+
+### Beta 4 (2026-12-20)
+
+**Apple Pencil**
+- Notebook pages no longer scroll or zoom under the Pencil while you write.
+- Strokes have an even, consistent width. Pressure is now off by default; turn it on under Settings › Apple Pencil.
+- Strokes you already drew redraw with the new width.
+
+**Look and feel**
+- New type: Inter, on Apple's type scale.
+- Paper tones in Light, matte in Dark, with forest green as the one brand color.
+- Thin edges on cards instead of shadows; corner sizes follow the design system.
+- Each screen has one filled button. Present is now a plain circle in the header.
+- Sidebar colors are Forest, Chambray, Poppy and Matte (Settings › Appearance).
+- NGSS tags are blue (SEP), orange (DCI) and green (CCC), always with their label.
+- Plan stage numbers use the brand green.
+- The pen mark is the app icon and appears at the top of the sidebar and on the start screen.
+
+**Known gaps**
+- Pencil feel and Google Drive sign-in still need testing on a real iPad.
+- The new Home "Next lesson" card and the slimmer notebook toolbar are designed but not built yet.
 
 ## What's in beta 0.2
 
