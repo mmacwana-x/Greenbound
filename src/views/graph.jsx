@@ -43,6 +43,21 @@ export function buildGraph(s, show) {
       if (show.tags) for (const t of tagsOf(html)) { add({ id: 't:' + t, kind: 'tag', label: '#' + t, sub: 'Tag', go: () => ui({ view: 'notes', notesFilter: 'tag:' + t }) }); link('n:' + n.id, 't:' + t, 'tag'); }
     }
   }
+  // Give every dot a home unit so the map reads as neighborhoods, not one knot:
+  // items belong to their unit, a note to the unit it links or refers to most, a tag to where its notes live.
+  const unitOf = (id) => (id.startsWith('u:') ? id : id.startsWith('i:') ? 'u:' + id.split(':')[1] : null);
+  const vote = (m, id, u) => { if (!u) return; const v = m.get(id) || new Map(); v.set(u, (v.get(u) || 0) + 1); m.set(id, v); };
+  const best = (v) => v && [...v].sort((a, b) => b[1] - a[1])[0][0];
+  const votes = new Map();
+  for (const l of links) { vote(votes, l.source, unitOf(l.target)); vote(votes, l.target, unitOf(l.source)); }
+  const home = new Map();
+  for (const n of nodes) home.set(n.id, unitOf(n.id) || best(votes.get(n.id)) || null);
+  for (let pass = 0; pass < 2; pass++) { // notes with no direct unit follow the notes they link to
+    const v2 = new Map();
+    for (const l of links) { if (!home.get(l.source)) vote(v2, l.source, home.get(l.target)); if (!home.get(l.target)) vote(v2, l.target, home.get(l.source)); }
+    for (const [id, v] of v2) home.set(id, best(v));
+  }
+  for (const n of nodes) n.home = home.get(n.id) || null;
   const deg = new Map(); for (const l of links) { deg.set(l.source, (deg.get(l.source) || 0) + 1); deg.set(l.target, (deg.get(l.target) || 0) + 1); }
   for (const n of nodes) {
     const d = deg.get(n.id) || 0; n.deg = d;
@@ -54,16 +69,41 @@ export function buildGraph(s, show) {
 // Lay out once per change; dots that existed keep their place so the map never reshuffles itself.
 const memory = new Map();
 function layout(g) {
+  const many = g.nodes.length > 120;
   for (const n of g.nodes) { const p = memory.get(n.id); if (p) { n.x = p[0]; n.y = p[1]; } }
   const fresh = g.nodes.some((n) => n.x == null);
+  // Units sit on a ring (a spiral when there are many); everything else is drawn toward its unit.
+  const units = g.nodes.filter((n) => n.kind === 'unit'), anchor = new Map();
+  const R = units.length < 2 ? 0 : 150 + 70 * units.length;
+  units.forEach((u, i) => { const a = (i / units.length) * Math.PI * 2 - Math.PI / 2; anchor.set(u.id, [Math.cos(a) * R, Math.sin(a) * R]); });
+  for (const n of g.nodes) if (n.x == null && n.home && anchor.has(n.home)) { const [x, y] = anchor.get(n.home); n.x = x + (Math.random() - 0.5) * 80; n.y = y + (Math.random() - 0.5) * 80; }
+  const ax = (d) => (d.home && anchor.has(d.home) ? anchor.get(d.home)[0] : 0), ay = (d) => (d.home && anchor.has(d.home) ? anchor.get(d.home)[1] : 0);
+  const same = (l) => l.source.home && l.source.home === l.target.home;
   const sim = forceSimulation(g.nodes)
-    .force('link', forceLink(g.links).id((d) => d.id).distance((l) => (l.kind === 'tag' ? 40 : l.kind === 'plan' ? 64 : 80)).strength((l) => (l.kind === 'tag' ? 0.25 : 0.7)))
-    .force('charge', forceManyBody().strength((d) => (d.kind === 'unit' ? -1400 : d.kind === 'tag' ? -40 : -120)).distanceMax(900))
-    .force('collide', forceCollide((d) => d.r + (d.kind === 'tag' ? 8 : 16)).iterations(2))
-    .force('x', forceX(0).strength(0.05)).force('y', forceY(0).strength(0.05))
+    .force('link', forceLink(g.links).id((d) => d.id).distance((l) => (l.kind === 'tag' ? 40 : l.kind === 'plan' ? (many ? 64 : 120) : same(l) ? 80 : 160)).strength((l) => (!same(l) ? 0.02 : l.kind === 'tag' ? 0.25 : 0.7)))
+    .force('charge', forceManyBody().strength((d) => (d.kind === 'unit' ? -600 : d.kind === 'tag' ? -40 : -120)).distanceMax(500))
+    .force('collide', forceCollide((d) => d.r + (d.kind === 'tag' ? 8 : many ? 16 : 54)).iterations(3))
+    .force('x', forceX(ax).strength((d) => (d.kind === 'unit' ? 0.5 : !d.home ? 0.03 : d.kind === 'note' && many ? 0.12 : 0.02)))
+    .force('y', forceY(ay).strength((d) => (d.kind === 'unit' ? 0.5 : !d.home ? 0.03 : d.kind === 'note' && many ? 0.12 : 0.02)))
     .alpha(fresh ? 1 : 0.25).stop();
   const ticks = Math.min(320, 80 + g.nodes.length);
   for (let i = 0; i < ticks; i++) sim.tick();
+  if (!many) { // small maps show every name: nudge dots apart until no two labels overlap
+    const box = (n) => { const w = Math.min(32, n.label.length) * 6.6 + 8; return [n.x - w / 2, n.y - n.r - 4, n.x + w / 2, n.y + n.r + 24]; };
+    for (let it = 0; it < 80; it++) {
+      let moved = false;
+      for (let i = 0; i < g.nodes.length; i++) for (let j = i + 1; j < g.nodes.length; j++) {
+        const a = g.nodes[i], b = g.nodes[j], A = box(a), B = box(b);
+        const ox = Math.min(A[2], B[2]) - Math.max(A[0], B[0]), oy = Math.min(A[3], B[3]) - Math.max(A[1], B[1]);
+        if (ox <= 0 || oy <= 0) continue;
+        moved = true;
+        const wa = a.kind === 'unit' ? 0.1 : 1, wb = b.kind === 'unit' ? 0.1 : 1, f = 1 / (wa + wb);
+        if (oy < ox) { const d = (oy / 2 + 1) * (a.y < b.y ? -1 : 1); a.y += d * wa * f * 2; b.y -= d * wb * f * 2; }
+        else { const d = (ox / 2 + 1) * (a.x < b.x ? -1 : 1); a.x += d * wa * f * 2; b.x -= d * wb * f * 2; }
+      }
+      if (!moved) break;
+    }
+  }
   for (const n of g.nodes) memory.set(n.id, [n.x, n.y]);
   return g;
 }
@@ -179,10 +219,43 @@ export function GraphMap({ s }) {
   const wheelR = useRef(); wheelR.current = onWheel;
   useEffect(() => { const el = box.current, h = (e) => wheelR.current(e); el.addEventListener('wheel', h, { passive: false }); return () => el.removeEventListener('wheel', h); }, []);
 
+  // Keyboard: arrows walk to the nearest dot in that direction, the camera follows.
+  const reveal = (n) => {
+    const c = camR.current; if (!c) return;
+    const sx = c.x + n.x * c.k, sy = c.y + n.y * c.k, m = 80;
+    if (sx < m || sy < m || sx > size[0] - m || sy > size[1] - 140) glide({ ...c, x: size[0] / 2 - n.x * c.k, y: size[1] / 2 - n.y * c.k });
+  };
+  const pick = (n) => { setSel(n.id); reveal(n); };
+  const onKey = (e) => {
+    const dirs = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+    const c = camR.current;
+    if (dirs[e.key]) {
+      e.preventDefault(); if (!g.nodes.length) return;
+      const cur = selNode;
+      if (!cur) { // start from today, else the best-connected unit, else the middle
+        const first = g.nodes.find((n) => n.kind === 'today') || [...g.nodes].filter((n) => n.kind === 'unit').sort((a, b) => b.deg - a.deg)[0] || g.nodes[0];
+        return pick(first);
+      }
+      const [dx, dy] = dirs[e.key]; let bestN = null, bestS = Infinity;
+      for (const n of g.nodes) {
+        if (n === cur) continue;
+        const vx = n.x - cur.x, vy = n.y - cur.y, along = vx * dx + vy * dy; if (along <= 1) continue;
+        const across = Math.abs(vx * dy - vy * dx), score = along + across * 2.5;
+        if (score < bestS) { bestS = score; bestN = n; }
+      }
+      if (bestN) pick(bestN);
+    } else if ((e.key === 'Enter' || e.key === ' ') && selNode) { e.preventDefault(); selNode.go(); }
+    else if (e.key === 'Escape' && sel) { e.preventDefault(); setSel(null); }
+    else if ((e.key === '+' || e.key === '=') && c) { e.preventDefault(); glide(zoomAt(size[0] / 2, size[1] / 2, c.k * 1.4)); }
+    else if (e.key === '-' && c) { e.preventDefault(); glide(zoomAt(size[0] / 2, size[1] / 2, c.k / 1.4)); }
+    else if (e.key === '0') { e.preventDefault(); fit(true); }
+  };
+  const said = selNode ? `${selNode.label}. ${KIND[selNode.kind].name}. ${(c => c === 1 ? "1 connection" : c + " connections")(neighbors ? neighbors.size - 1 : 0)}. Enter to open.` : '';
+
   const k = kq || 1;
   const hubs = useMemo(() => new Set(g.nodes.filter((n) => n.kind !== 'unit' && n.kind !== 'tag').sort((a, b) => b.deg - a.deg).slice(0, 10).map((n) => n.id)), [g]);
   const many = g.nodes.length > 120;
-  const labelOn = (n) => n.kind === 'unit' || n.kind === 'today' || n.id === hover || (neighbors ? neighbors.has(n.id) && (neighbors.size < 40 || n.id === sel || n.kind !== 'tag') : k >= (many ? 1.8 : 1.25) || (hubs.has(n.id) && k >= 0.9));
+  const labelOn = (n) => n.kind === 'unit' || n.kind === 'today' || n.id === hover || (neighbors ? neighbors.has(n.id) && (neighbors.size < 40 || n.id === sel || n.kind !== 'tag') : k >= (many ? 1.8 : 0.7) || (hubs.has(n.id) && k >= 0.9));
   const empty = g.nodes.length < 2;
   const drawing = useMemo(() => <>
           {['plan', 'note', 'mention', 'tag', 'on'].map((kind) => {
@@ -191,7 +264,7 @@ export function GraphMap({ s }) {
             for (const l of g.links) {
               const on = sel && (l.source.id === sel || l.target.id === sel);
               if (kind === 'on' ? !on : on || l.kind !== kind) continue;
-              if (kind !== 'on' && many && k < 0.9 && (kind === 'tag' || kind === 'mention')) continue; // overview stays calm
+              if (kind !== 'on' && many && k < 0.9 && (kind === 'tag' || kind === 'mention' || l.source.home !== l.target.home)) continue; // overview shows each neighborhood; bridges appear when you zoom or select
               d += `M${l.source.x.toFixed(1)} ${l.source.y.toFixed(1)}L${l.target.x.toFixed(1)} ${l.target.y.toFixed(1)}`;
             }
             return d && <path key={kind} d={d} class={'gl ' + kind + (kind !== 'on' && neighbors ? ' dim' : '')} fill="none" stroke-width={(kind === 'on' ? 1.8 : 1.1) / k} />;
@@ -211,10 +284,11 @@ export function GraphMap({ s }) {
   </>, [g, kq, sel, hover, neighbors, hubs, many]);
 
   return (
-    <div class="graph" ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover(null)}>
+    <div class="graph" ref={box} tabIndex={0} role="application" aria-roledescription="map" aria-label="Map of your notes and plans. Arrow keys move between items, Enter opens, plus and minus zoom, 0 fits." onKeyDown={onKey} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover(null)}>
       <svg class="graph-svg" role="img" aria-label={`Map of ${g.nodes.length} units, lessons, notes and tags, with ${g.links.length} connections`} style={kq ? null : { visibility: 'hidden' }}>
         <g ref={layer}>{drawing}</g>
       </svg>
+      <div class="sr" aria-live="polite">{said}</div>
       {empty && <div class="graph-empty"><svg width="120" height="70" viewBox="0 0 120 70" aria-hidden="true"><line x1="20" y1="50" x2="60" y2="20" /><line x1="60" y1="20" x2="100" y2="44" /><line x1="60" y1="20" x2="62" y2="58" /><circle cx="20" cy="50" r="5" /><circle cx="60" cy="20" r="9" /><circle cx="100" cy="44" r="5" /><circle cx="62" cy="58" r="4" /></svg><span>Notes and plans appear here, connected.</span></div>}
       <div class="map-ui map-tools glass" role="toolbar" aria-label="Map">
         <button class="tb" aria-label="Show notes" title="Notes" aria-pressed={String(show.notes)} onClick={() => setShow('notes')}><Icon d="notebook" size={18} /></button>

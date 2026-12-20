@@ -691,3 +691,6 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .graph.moving .gl { shape-rendering: optimizeSpeed; }
 .graph.moving .gn text { text-rendering: optimizeSpeed; }
 .app.light { --today: #8A6418; }
+.graph:focus { outline: none; }
+.graph:focus-visible { box-shadow: inset 0 0 0 3px var(--tint); }
+.graph:focus-visible .gn.sel .ring { stroke-width: 3; }
