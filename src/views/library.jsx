@@ -1,9 +1,10 @@
 // The Library: every notebook, PDF, whiteboard, unit and note as a cover, in folders you color.
 // Search reads typed text, PDF text and handwriting you've made searchable.
 import { useMemo, useState } from 'preact/hooks';
+import { unzipSync } from 'fflate';
 import { update, ui, undo, trash, getState } from '../store.js';
-import { uid, newBook, newBoard, blankPage, PAPERS, COVERS, TONES } from '../model.js';
-import { Icon, Dialog, Menu, toast, openContext, useHold } from '../ui.jsx';
+import { uid, newBook, newBoard, newNote, blankPage, PAPERS, COVERS, TONES } from '../model.js';
+import { Icon, Dialog, Menu, toast, openContext, useHold, esc } from '../ui.jsx';
 import { text } from '../util.js';
 import { saveFile } from '../files.js';
 import { pickFile } from '../capture.jsx';
@@ -16,6 +17,23 @@ const SECTIONS = [['all', 'All', 'grid'], ['notebook', 'Notebooks', 'notebook'],
 const SUBJECT = ['#DDEBD9', '#F7E1D6', '#E7E3F5', '#DCE8F2', '#F3EAD6', '#F4DDE4'];
 const tint = (hex) => { if (!hex) return '#E8EDE9'; const n = parseInt(hex.slice(1), 16); const mix = (c) => Math.round(c + (255 - c) * 0.78); return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`; };
 const when = (t) => { if (!t) return ''; const d = new Date(typeof t === 'number' ? t : Date.parse(t)); const days = Math.floor((Date.now() - d) / 864e5); return days < 1 ? 'Today' : days < 2 ? 'Yesterday' : days < 7 ? d.toLocaleDateString('en-US', { weekday: 'long' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+
+const IMPORTABLE = /\.(pdf|md|txt|goodnotes)$/i;
+// Zips open in place; each file keeps the name of the folder it was in.
+async function expandZips(picked) {
+  const out = [];
+  for (const f of picked) {
+    if (!/\.zip$/i.test(f.name)) { out.push([f, null]); continue; }
+    const entries = unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: (e) => IMPORTABLE.test(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name) });
+    for (const [path, data] of Object.entries(entries)) {
+      const parts = path.split('/'); const name = parts.pop();
+      out.push([new File([data], name, { type: /\.pdf$/i.test(name) ? 'application/pdf' : 'text/plain' }), parts.pop() || null]);
+    }
+  }
+  return out;
+}
+// Plain text or Markdown to note HTML: # lines become headings, other lines paragraphs.
+export const textHtml = (t) => t.split(/\r?\n/).filter((l) => l.trim()).map((l) => { const h = /^(#{1,3})\s+(.*)/.exec(l); return h ? `<h${h[1].length + 1}>${esc(h[2])}</h${h[1].length + 1}>` : `<p>${esc(l)}</p>`; }).join('');
 
 function items(s) {
   const out = [];
@@ -95,18 +113,41 @@ export function LibraryView({ s, setModal, dark }) {
   const due = dueCards(s.cards).length;
   const go = (k) => { setSec(k); setFolder(null); ui({ libSec: k }); };
 
-  const importPdf = async () => {
-    const f = await pickFile('application/pdf'); if (!f) return;
-    toast('Opening your PDF…', null, 6000);
-    try {
-      const { pages, outline } = await readPdf(f);
-      const att = await saveFile(f, f.name);
-      const b = newBook(f.name.replace(/\.pdf$/i, ''), 'blank', COVERS[3]);
-      b.kind = 'pdf'; b.att = att; b.outline = outline; b.paper = 'lined';
-      b.pages = pages.map((p, i) => ({ ...blankPage('blank', p.w, p.h), pdf: i, text: p.text }));
-      update((x) => { x.books.unshift(b); x.ui.view = 'book'; x.ui.bookId = b.id; x.ui.tool = 'pen'; }, { undoable: true });
-      toast(`${pages.length} pages ready to write on`);
-    } catch { toast('Couldn’t open that PDF'); }
+  // Many files at once: PDFs become notebooks to write on, .md/.txt become notes,
+  // and a .zip (a GoodNotes PDF backup, a downloaded Drive folder) keeps its folders.
+  const importFiles = async () => {
+    const picked = await pickFile('.pdf,.zip,.md,.txt,.goodnotes,application/pdf,application/zip,text/plain,text/markdown', null, true);
+    if (!picked.length) return;
+    toast('Importing…', null, 60000);
+    let files;
+    try { files = await expandZips(picked); } catch { toast('Couldn’t open that zip'); return; }
+    const books = [], notes = [], made = [], skipped = { goodnotes: 0, failed: 0 };
+    const byName = Object.fromEntries((getState().folders || []).map((f) => [f.name, f.id]));
+    const folderFor = (dir) => { if (!dir) return folder; if (!byName[dir]) { const f = { id: uid(), name: dir, color: COVERS[made.length % COVERS.length] }; made.push(f); byName[dir] = f.id; } return byName[dir]; };
+    for (const [i, [f, dir]] of files.entries()) {
+      const title = f.name.replace(/\.[^.]+$/, '');
+      if (/\.goodnotes$/i.test(f.name)) { skipped.goodnotes++; continue; }
+      toast(`Importing ${i + 1} of ${files.length}…`, null, 60000);
+      try {
+        let o;
+        if (/\.pdf$/i.test(f.name)) {
+          const { pages, outline } = await readPdf(f);
+          o = newBook(title, 'blank', COVERS[3]);
+          Object.assign(o, { kind: 'pdf', att: await saveFile(f, f.name), outline, paper: 'lined', pages: pages.map((p, n) => ({ ...blankPage('blank', p.w, p.h), pdf: n, text: p.text })) });
+          books.push(o);
+        } else if (/\.(md|txt)$/i.test(f.name)) { o = newNote(getState(), { title, html: textHtml(await f.text()) }); notes.push(o); }
+        else continue;
+        o.folder = folderFor(dir);
+      } catch { skipped.failed++; }
+    }
+    const n = books.length + notes.length;
+    if (n) update((x) => {
+      x.folders = [...(x.folders || []), ...made]; x.books.unshift(...books); x.notes.unshift(...notes);
+      if (n === 1 && books.length) Object.assign(x.ui, { view: 'book', bookId: books[0].id, tool: 'pen' });
+    }, { undoable: true });
+    toast([n ? `Imported ${n} item${n > 1 ? 's' : ''}` : 'Nothing imported',
+      skipped.goodnotes && `${skipped.goodnotes} .goodnotes file${skipped.goodnotes > 1 ? 's' : ''} skipped: export them as PDF in GoodNotes`,
+      skipped.failed && `${skipped.failed} couldn’t be read`].filter(Boolean).join('. '), n ? { label: 'Undo', run: undo } : null, 8000);
   };
   const newWhiteboard = () => { const b = newBoard('Whiteboard ' + ((s.boards || []).length + 1)); update((x) => { x.boards.unshift(b); x.ui.view = 'wb'; x.ui.boardId = b.id; x.ui.tool = 'pen'; }, { undoable: true }); };
   const addFolder = () => setDlg({ kind: 'folder' });
@@ -131,13 +172,13 @@ export function LibraryView({ s, setModal, dark }) {
           <button class="ib" aria-label={sort === 'name' ? 'Sorted by name. Sort by date' : 'Sorted by date. Sort by name'} title="Sort" onClick={() => { const v = sort === 'name' ? 'recent' : 'name'; setSort(v); ui({ libSort: v }); }}><Icon d="sort" size={20} /></button>
         </div>
         {list.length ? <div class="lib-grid">{list.map((it) => <Cover key={it.type + it.id} it={it} folders={folders} onRename={(x) => setDlg({ kind: 'rename', it: x })} onColor={(x) => setDlg({ kind: 'color', it: x })} />)}</div>
-          : <div class="empty" style={{ marginTop: 64 }}><Icon d={qq ? 'search' : 'library'} size={28} /><span>{qq ? 'Nothing matches. Handwriting is searchable once you tap Search in a notebook.' : 'Nothing here yet. Tap + to start a notebook or import a PDF.'}</span></div>}
+          : <div class="empty" style={{ marginTop: 64 }}><Icon d={qq ? 'search' : 'library'} size={28} /><span>{qq ? 'Nothing matches. Handwriting is searchable once you tap Search in a notebook.' : 'Nothing here yet. Tap + to start a notebook or import files.'}</span></div>}
       </section>
       <div class="lib-add">
         <button class="fab" aria-label="New" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><Icon d="plus" size={26} /></button>
         {menu && <Menu label="New" onClose={() => setMenu(false)} style={{ bottom: 72, right: 0 }} items={[
           ['Notebook', 'notebook', () => setDlg({ kind: 'book' })],
-          ['Import a PDF', 'pdf', importPdf],
+          ['Import files', 'pdf', importFiles],
           ['Whiteboard', 'canvas', newWhiteboard],
           ['Unit', 'map', () => setModal({ kind: 'units' })],
           ['Note', 'compose', () => makeNote()]

@@ -16,10 +16,15 @@ A lesson-planning app for iPad: notes, a unit mind map, a backward-design (UbD) 
 - Paper tones in Light, matte in Dark, with forest green as the one brand color.
 - Thin edges on cards instead of shadows; corner sizes follow the design system.
 - Each screen has one filled button. Present is now a plain circle in the header.
-- Sidebar colors are Forest, Chambray, Poppy and Matte (Settings › Appearance).
+- One accent color for the whole app: Forest, Chambray, Poppy or Matte (Settings › Appearance › Accent). It colors buttons, today's date, the mind map, plan stages and the sidebar, with a lighter shade in Dark.
 - NGSS tags are blue (SEP), orange (DCI) and green (CCC), always with their label.
 - Plan stage numbers use the brand green.
 - The pen mark is the app icon and appears at the top of the sidebar and on the start screen.
+
+**Import from GoodNotes and other apps**
+- Library › + › Import files takes many files at once: PDFs become notebooks you can write on, and .md or .txt files become notes.
+- A .zip opens in place and keeps its folders. To bring over GoodNotes: in GoodNotes, turn on Auto-backup to Google Drive as PDF (or select notebooks › Export › PDF), download that folder from Drive as a .zip, then import it.
+- .goodnotes files can't be read outside GoodNotes; Greenbound tells you to export those as PDF. Handwriting from GoodNotes arrives as part of the page, not as editable ink.
 
 **Known gaps**
 - Pencil feel and Google Drive sign-in still need testing on a real iPad.

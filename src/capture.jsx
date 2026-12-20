@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Dialog, Icon, toast } from './ui.jsx';
 import { saveFile, figureHtml, recognize } from './files.js';
 
-export function pickFile(accept, capture) {
+export function pickFile(accept, capture, multiple) {
   return new Promise((res) => {
     const i = document.createElement('input');
-    i.type = 'file'; i.accept = accept; if (capture) i.capture = capture;
-    i.onchange = () => res(i.files[0] || null);
+    i.type = 'file'; i.accept = accept; if (capture) i.capture = capture; i.multiple = !!multiple;
+    i.onchange = () => res(multiple ? [...i.files] : i.files[0] || null);
     i.click();
   });
 }

@@ -82,8 +82,8 @@ function Settings({ s, modal, close, setModal }) {
                 {[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(st.theme === k)} onClick={() => setS({ theme: k })}>{n}</button>)}
               </div>
               <section class="set-group">
-                <span class="label">Sidebar</span>
-                <div class="choice-grid" role="radiogroup" aria-label="Sidebar color">
+                <span class="label">Accent</span>
+                <div class="choice-grid" role="radiogroup" aria-label="Accent color">
                   {Object.entries(PALETTES).map(([k, P]) => (
                     <Choice key={k} on={st.palette === k} onClick={() => setS({ palette: k })}>
                       <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 6, background: P.sw[0], boxShadow: 'inset 0 0 0 1px rgba(128,128,128,.3)' }} />
