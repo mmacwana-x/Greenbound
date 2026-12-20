@@ -143,7 +143,7 @@ function BookInner({ s, setModal, book }) {
     if (st?.erase) { eraseAt(st.page, p); return; }
     if (st) {
       if (st.shape) return;
-      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      const evs = e.getCoalescedEvents?.() || []; if (!evs.length) evs.push(e); // an empty list would drop this move and leave a straight jump
       setStroke((x) => { const out = [...x.pts]; let last = out[out.length - 1]; for (const ev of evs) { const q = ptOf(ev, base); if (Math.hypot(q[0] - last[0], q[1] - last[1]) * zoom >= 0.8) { out.push(q); last = q; } } return { ...x, pts: out }; });
       clearTimeout(shapeT.current);
       shapeT.current = setTimeout(() => { const c = strokeRef.current; if (!c || c.shape || c.tool !== 'pen' || c.pts.length < 6) return; const sh = recognizeShape(c.pts); if (sh) setStroke({ ...c, pts: sh.pts, shape: sh.kind, p: false }); }, 480);

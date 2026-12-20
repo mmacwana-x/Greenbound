@@ -200,7 +200,7 @@ export function BoardView({ s, unit, setModal, upd }) {
     if (st?.erase) { eraseAt(p); return; }
     if (st) {
       if (st.shape) return; // already snapped: lift to keep it
-      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      const evs = e.getCoalescedEvents?.() || []; if (!evs.length) evs.push(e); // an empty list would drop this move and leave a straight jump
       setStroke((x) => ({ ...x, pts: addPts(x.pts, evs.map(pt)) }));
       // Hold still at the end of a shape to snap it clean.
       clearTimeout(shapeT.current);
