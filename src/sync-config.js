@@ -4,5 +4,5 @@
 // Authorized redirect URI: https://mmacwana-x.github.io/Greenbound/  Scope used: drive.appdata
 // (a hidden folder only Greenbound can see).
 export const SYNC_IDS = {
-  gdrive: ''
+  gdrive: '709752472685-pjsabf2rpc5ftev3fsq6g8u6u7e2n5m0.apps.googleusercontent.com'
 };
