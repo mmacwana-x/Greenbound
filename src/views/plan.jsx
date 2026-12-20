@@ -14,16 +14,16 @@ const STAGE_ROWS = [
 
 export function PlanView({ s, unit, setPresent }) {
   const set = (k) => (html) => html !== unit.plan[k] && updUnit((u) => { u.plan[k] = html; }, { undoable: true });
-  const tab = s.ui.planTab || 'lessons';
+  const tab = s.ui.planTab || 'plan';
   const [prompts, setPrompts] = useState(false);
   const mins = (code) => (unit.lessons[code]?.agenda || []).reduce((a, r) => a + (+r.min || 0), 0);
   const { lessons, done: taught } = lessonProgress(unit);
   const next = lessons.find((l) => !l.done && l.ds.length);
   return (
     <>
-      <div class="float fmt-wrap" style={{ top: 12, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><FormatBar s={s} /></div></div>
+      <div class="float fmt-wrap on-focus" style={{ top: 12, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><FormatBar s={s} /></div></div>
       <div class="scroll">
-        <div class="page" style={{ zoom: 'var(--zoom)', paddingTop: 88, maxWidth: 820 }}>
+        <div class="page plan-page" style={{ zoom: 'var(--zoom)', paddingTop: 24, maxWidth: 820 }}>
           <header class="unit-head">
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span class="muted" style={{ fontSize: 15 }}>{unit.course}, unit {unit.num}</span>
@@ -33,7 +33,7 @@ export function PlanView({ s, unit, setPresent }) {
             <span class="cover-art unit-cover" aria-hidden="true" dangerouslySetInnerHTML={{ __html: COVERS[coverOf(unit)] }} />
           </header>
           <div class="seg unit-seg" role="tablist" aria-label="Unit view">
-            {[['lessons', 'Lessons'], ['plan', 'Plan']].map(([k, n]) => <button key={k} role="tab" aria-selected={String(tab === k)} onClick={() => ui({ planTab: k })}>{n}</button>)}
+            {[['plan', 'Plan'], ['lessons', 'Lessons']].map(([k, n]) => <button key={k} role="tab" aria-selected={String(tab === k)} onClick={() => ui({ planTab: k })}>{n}</button>)}
           </div>
           {tab === 'plan' && STAGE_ROWS.map(([n, name, rows]) => (
             <section key={n} style={{ display: 'grid', gridTemplateColumns: '48px 1fr', gap: '0 0', borderTop: '1px solid var(--rule)', paddingTop: 20 }}>

@@ -23,6 +23,12 @@ Close to launch. One rule throughout: only what you're using is on screen.
 - A unit opens to its lessons, with a Lessons / Plan switch for the UbD stages.
 - The notebook's Pencil tray folds to the tool in hand; the arrow opens the rest.
 
+## Beta 5.1
+
+- **Account on Today.** A small account button with a sync check sits in the top left of Today, with its own menu: sync now, account and sync, version history. It balances the main menu on the right.
+- **Plan first.** A unit opens on Plan, with Lessons beside it.
+- **Quieter Plan page.** The text formatting bar stays hidden until you type in a text box, then slides in.
+
 **Tidier phone** (5.0.5)
 - One glass menu on iPhone, the same one as on iPad: search, Claude, standards and settings sit in its top row; account, pages, Today widgets and sharing fold underneath.
 - Arrange Today from the menu's Show on Today section.

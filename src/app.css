@@ -1191,3 +1191,9 @@ textarea.field, .typed { border-radius: 12px; padding: 8px 12px; }
 .sz-compact .unit-head > div:first-child { flex-basis: 100% !important; }
 .sz-compact .unit-head .field { font-size: 28px !important; }
 .sz-compact .unit-count { align-items: flex-start; text-align: left; }
+/* 5.1: the Plan page's format bar appears only while you type in a text box */
+.fmt-wrap.on-focus { opacity: 0; transform: translateY(-8px); visibility: hidden; transition: opacity .2s ease, transform .3s var(--spring), visibility 0s .3s; }
+.app:has(.plan-page [contenteditable]:focus) .fmt-wrap.on-focus, .fmt-wrap.on-focus:focus-within, .fmt-wrap.on-focus:has(.menu) { opacity: 1; transform: none; visibility: visible; transition: opacity .2s ease, transform .3s var(--spring); }
+.acct { position: relative; }
+.acct-dot { position: absolute; right: 6px; bottom: 6px; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--muted); box-shadow: 0 0 0 2px var(--chrome); }
+.acct-dot.ok { background: var(--tint); } .acct-dot.bad { background: var(--error); }

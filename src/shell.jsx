@@ -150,6 +150,7 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
   const leftToggle = lefty ? () => ui({ insp: !s.ui.insp }) : () => ui({ rail: !s.ui.rail });
   const rightToggle = lefty ? () => ui({ rail: !s.ui.rail }) : () => ui({ insp: !s.ui.insp });
   const [, tick] = useState(0);
+  const [acct, setAcct] = useState(false);
   useEffect(() => { const h = setInterval(() => tick((x) => x + 1), 1500); return () => clearInterval(h); }, []);
   const sync = useSync();
   const railLabel = view === 'notes' ? 'Notebooks' : 'Unit outline';
@@ -178,6 +179,17 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
       ['Share and export', 'share', () => setModal({ kind: 'share' })]
     ] }
   ];
+  const ok = sync.account && sync.phase === 'idle';
+  // Today gets its own account and sync menu on the left, balancing the main menu on the right.
+  const account = (
+    <div class="acct">
+      <button class="fn-btn glass-cap" aria-label={'Account, ' + (bad ? 'not synced' : ok ? 'synced' : 'sync off')} aria-haspopup="menu" aria-expanded={String(acct)} onClick={() => setAcct(!acct)}>
+        <Icon d="account" size={20} /><span class={'acct-dot ' + (bad ? 'bad' : ok ? 'ok' : 'off')} aria-hidden="true"><Icon d={bad ? 'cloudOff' : ok ? 'check' : 'cloudOff'} size={10} /></span>
+      </button>
+      {acct && <Menu label="Account" onClose={() => setAcct(false)} style={{ top: 56, [lefty && size !== 'compact' ? 'right' : 'left']: 0 }} items={sections[0].items} />}
+    </div>
+  );
+  const menuSections = view === 'home' ? sections.slice(1) : sections;
   const quick = [
     ['Search everything (⌘K)', 'search', () => setModal({ kind: 'search' })],
     ...(st.claudeOn ? [['Ask Claude', 'sparkle', toggleClaude]] : []),
@@ -190,19 +202,19 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
     return (
       <header class="header compact">
         <span class="hd-side">
-          {view !== 'home' && <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>}
+          {view === 'home' ? account : <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>}
         </span>
         <span class="hd-title">{VIEWS.find((v) => v[0] === view)?.[1]}</span>
-        <span class="hd-side end"><FnMenu label="Menu" sections={sections} quick={quick} badge={bad ? 'bad' : null} /></span>
+        <span class="hd-side end"><FnMenu label="Menu" sections={menuSections} quick={quick} badge={bad ? 'bad' : null} /></span>
       </header>
     );
   }
   return (
     <header class="header" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
-      <button class="ib glass-cap" aria-label={lefty ? 'Details panel' : railLabel} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={leftToggle}><Icon d="sidebar" /></button>
+      {view === 'home' ? account : <button class="ib glass-cap" aria-label={lefty ? 'Details panel' : railLabel} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} onClick={leftToggle}><Icon d="sidebar" /></button>}
       <LiquidTabs label="Pages" items={VIEWS.map(([id, name, d], i) => [id, name, d, { title: `${name} (⌘${i + 1})` }]).filter(([id]) => MAIN.includes(id) || id === page)} current={page} onPick={(id) => { ui({ view: id }); setPop(null); }} />
       <span style={{ flex: 1 }} />
-      <FnMenu label="Menu" sections={sections} quick={quick} badge={bad ? 'bad' : null} align={lefty ? 'left' : 'right'} />
+      <FnMenu label="Menu" sections={menuSections} quick={quick} badge={bad ? 'bad' : null} align={lefty ? 'left' : 'right'} />
       <button class="present" aria-label={unit ? 'Present the question board' : 'Start a unit to present'} disabled={!unit} style={{ opacity: unit ? 1 : 0.35 }} onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
       <button class="ib glass-cap" aria-label={lefty ? railLabel : 'Details panel'} aria-pressed={String(lefty ? s.ui.rail : s.ui.insp)} disabled={lefty ? view === 'home' : !inspOk} style={{ opacity: (lefty ? view === 'home' : !inspOk) ? 0.35 : 1 }} onClick={rightToggle}><Icon d="inspector" /></button>
     </header>
