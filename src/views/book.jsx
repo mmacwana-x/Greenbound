@@ -47,6 +47,7 @@ export function BookView(props) {
 }
 function BookInner({ s, setModal, book }) {
   const tool = s.ui.tool || 'pen';
+  const tray = !!s.ui.tray; // the Pencil tray starts folded to the tool in hand
   const pen = { ...PEN_DEFAULTS, ...(s.settings.pen || {}) };
   const setPen = (patch) => setS({ pen: { ...pen, ...patch } });
   const [zoom, setZoom] = useState(1);
@@ -355,12 +356,13 @@ function BookInner({ s, setModal, book }) {
       {play && <Playback recordings={recs} cur={play.cur} setCur={(c) => setPlay((p) => ({ ...p, cur: c }))} time={play.time} setTime={(t) => setPlay((p) => (p ? { ...p, time: t } : p))} seekTo={play.seek} onClose={() => setPlay(null)} />}
 
       <div class="float toolbar glass" role="toolbar" aria-label="Pencil tools" style={{ bottom: 16, left: '50%', transform: 'translateX(-50%)' }}>
-        {TOOLS.map((x, j) => x ? <button key={x[0]} class={'tb' + (x[0] === 'pen' ? ' ink' : '')} aria-label={tool === x[0] && ['pen', 'hl', 'erase', 'lasso'].includes(x[0]) ? x[1] + ' settings' : x[1]} title={x[1]} aria-pressed={String(tool === x[0] || (x[0] === 'elements' && penPop === 'elements'))}
+        {TOOLS.filter((x) => tray || (x && x[0] === tool)).map((x, j) => x ? <button key={x[0]} class={'tb' + (x[0] === 'pen' ? ' ink' : '')} aria-label={tool === x[0] && ['pen', 'hl', 'erase', 'lasso'].includes(x[0]) ? x[1] + ' settings' : x[1]} title={x[1]} aria-pressed={String(tool === x[0] || (x[0] === 'elements' && penPop === 'elements'))}
           onClick={() => { if (x[0] === 'elements') { setPenPop(penPop === 'elements' ? null : 'elements'); return; } if (['pen', 'hl', 'erase', 'lasso'].includes(x[0]) && tool === x[0]) { setPenPop(penPop === x[0] ? null : x[0]); return; } setPenPop(null); ui({ tool: x[0] }); }}>
           <Icon d={x[2]} size={18} />{(x[0] === 'pen' || x[0] === 'hl') && <span class="tb-swatch" style={{ background: x[0] === 'pen' && (pen.color === 'ink' || !pen.color) ? (pages[cur]?.pdf != null ? '#1B2A3A' : toneOf(pages[cur]).ink) : inkColor({ color: x[0] === 'pen' ? pen.color : pen.hlColor }, true) }} />}</button> : <span key={j} class="sep" />)}
-        <span class="sep" />
+        {tray && <><span class="sep" />
         <button class="tb" aria-label="Undo" disabled={!canUndo()} onClick={undo}><Icon d="undo" size={18} /></button>
-        <button class="tb" aria-label="Redo" disabled={!canRedo()} onClick={redo}><Icon d="redo" size={18} /></button>
+        <button class="tb" aria-label="Redo" disabled={!canRedo()} onClick={redo}><Icon d="redo" size={18} /></button></>}
+        <button class="tb" aria-label={tray ? 'Hide tools' : 'Show tools'} aria-expanded={String(tray)} onClick={() => { ui({ tray: !tray }); setPenPop(null); }}><span style={{ display: 'flex', transform: tray ? 'none' : 'rotate(180deg)' }}><Icon d="chevDown" size={16} /></span></button>
       </div>
       {(penPop === 'pen' || penPop === 'hl') && <PenSettings kind={penPop} pen={pen} setPen={setPen} onClose={() => setPenPop(null)} />}
       {penPop === 'erase' && <EraserPop pen={pen} setPen={setPen} />}

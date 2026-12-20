@@ -113,7 +113,9 @@ export function FnMenu({ sections, quick, label = 'Menu', icon = 'apps', badge, 
                 </button>
                 <div class="fn-body"><div>
                   {x.items.map(([name, d, f, opt]) => (
-                    <button key={name} class="fn-item" role="menuitem" disabled={opt?.disabled} onClick={run(f)}><Icon d={d} size={18} /><span>{name}</span></button>
+                    <button key={name} class="fn-item" role={opt && 'checked' in opt ? 'menuitemcheckbox' : 'menuitem'} aria-checked={opt && 'checked' in opt ? String(opt.checked) : undefined} disabled={opt?.disabled} onClick={opt?.keep ? f : run(f)}>
+                      <Icon d={d} size={18} /><span style={{ flex: 1 }}>{name}</span>{opt?.checked && <Icon d="check" size={16} />}
+                    </button>
                   ))}
                 </div></div>
               </section>

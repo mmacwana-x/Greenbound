@@ -79,3 +79,10 @@ export function download(name, data, type) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+// A unit's lessons with their dates; a lesson counts as taught once its last day has passed.
+export function lessonProgress(unit) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const lessons = lessonItems(unit).map((it) => { const ds = datesFor(unit, it.code); return { it, ds, done: ds.length > 0 && ds[ds.length - 1] < today }; });
+  return { lessons, done: lessons.filter((l) => l.done).length, total: lessons.length };
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CalendarsSheet as Calendars } from './calendars.jsx';
 import { CardEditor, ReviewSheet } from './study.jsx';
+import { CoverPicker } from './views/home.jsx';
 import { AccountSettings } from './account.jsx';
 import { unitCartridge } from './canvas-lms.js';
 import { copyAll, pasteAll } from './transfer.js';
@@ -29,6 +30,7 @@ export function Modals(props) {
   if (modal.kind === 'units') return <Units {...p} />;
   if (modal.kind === 'calendars') return <Calendars {...p} />;
   if (modal.kind === 'card') return <CardEditor s={p.s} id={modal.id} close={close} />;
+  if (modal.kind === 'cover') return <CoverPicker s={p.s} unitId={modal.unitId} onClose={close} />;
   if (modal.kind === 'review') return <ReviewSheet s={p.s} src={modal.src} close={close} />;
   return null;
 }
