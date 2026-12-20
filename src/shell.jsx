@@ -1,3 +1,4 @@
+import { StdPicker } from './stdpicker.jsx';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, ui, update, updUnit, curUnit, undo, redo, saveStatus } from './store.js';
 import { makeTheme, themeVars } from './theme.js';
@@ -316,10 +317,10 @@ function Details({ s, unit, t, setModal }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
         <div style={{ display: 'flex', alignItems: 'center' }}><span class="label" style={{ flex: 1 }}>Standards</span><button class="ib sm" aria-label="Add from the standards library" style={{ background: 'var(--card)' }} onClick={() => setModal({ kind: 'standards', target: it.id })}><Icon d="plus" size={14} /></button></div>
         {dims.map(([k, label, c]) => (
-          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
-            <span class="dot" style={{ background: c, margin: 0, flex: 'none' }} aria-hidden="true" />
-            <Field value={it[k]} onChange={set(k)} ph={'No ' + label.toLowerCase() + ' yet'} label={label} />
-          </label>
+          <div key={k} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 14 }}>
+            <span class="dot" style={{ background: c, margin: '15px 0 0', flex: 'none' }} aria-hidden="true" />
+            <StdPicker key={it.id + k} kind={k} value={it[k]} onChange={set(k)} ph={'Choose a ' + label.toLowerCase()} label={label} />
+          </div>
         ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>

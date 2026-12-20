@@ -81,3 +81,19 @@ export function searchStandards(rows, q) {
   if (ranked.length < 5) ranked.push(...loose.sort((a, b) => b[0] - a[0]));
   return ranked.map((x) => x[1]);
 }
+
+// NGSS disciplinary core ideas (component ideas), for the "Core idea" line on a card.
+export const CORE_IDEAS = [
+  ['LS1.A', 'Structure and Function', 'life'], ['LS1.B', 'Growth and Development of Organisms', 'life'], ['LS1.C', 'Organization for Matter and Energy Flow in Organisms', 'life'], ['LS1.D', 'Information Processing', 'life'],
+  ['LS2.A', 'Interdependent Relationships in Ecosystems', 'life'], ['LS2.B', 'Cycles of Matter and Energy Transfer in Ecosystems', 'life'], ['LS2.C', 'Ecosystem Dynamics, Functioning, and Resilience', 'life'], ['LS2.D', 'Social Interactions and Group Behavior', 'life'],
+  ['LS3.A', 'Inheritance of Traits', 'life'], ['LS3.B', 'Variation of Traits', 'life'],
+  ['LS4.A', 'Evidence of Common Ancestry and Diversity', 'life'], ['LS4.B', 'Natural Selection', 'life'], ['LS4.C', 'Adaptation', 'life'], ['LS4.D', 'Biodiversity and Humans', 'life'],
+  ['PS1.A', 'Structure and Properties of Matter', 'physical'], ['PS1.B', 'Chemical Reactions', 'physical'], ['PS1.C', 'Nuclear Processes', 'physical'],
+  ['PS2.A', 'Forces and Motion', 'physical'], ['PS2.B', 'Types of Interactions', 'physical'], ['PS2.C', 'Stability and Instability in Physical Systems', 'physical'],
+  ['PS3.A', 'Definitions of Energy', 'physical'], ['PS3.B', 'Conservation of Energy and Energy Transfer', 'physical'], ['PS3.C', 'Relationship Between Energy and Forces', 'physical'], ['PS3.D', 'Energy in Chemical Processes and Everyday Life', 'physical'],
+  ['PS4.A', 'Wave Properties', 'physical'], ['PS4.B', 'Electromagnetic Radiation', 'physical'], ['PS4.C', 'Information Technologies and Instrumentation', 'physical'],
+  ['ESS1.A', 'The Universe and Its Stars', 'earth'], ['ESS1.B', 'Earth and the Solar System', 'earth'], ['ESS1.C', 'The History of Planet Earth', 'earth'],
+  ['ESS2.A', 'Earth Materials and Systems', 'earth'], ['ESS2.B', 'Plate Tectonics and Large-Scale System Interactions', 'earth'], ['ESS2.C', 'The Roles of Water in Earth\u2019s Surface Processes', 'earth'], ['ESS2.D', 'Weather and Climate', 'earth'], ['ESS2.E', 'Biogeology', 'earth'],
+  ['ESS3.A', 'Natural Resources', 'earth'], ['ESS3.B', 'Natural Hazards', 'earth'], ['ESS3.C', 'Human Impacts on Earth Systems', 'earth'], ['ESS3.D', 'Global Climate Change', 'earth'],
+  ['ETS1.A', 'Defining and Delimiting Engineering Problems', 'engineering'], ['ETS1.B', 'Developing Possible Solutions', 'engineering'], ['ETS1.C', 'Optimizing the Design Solution', 'engineering']
+].map(([c, t, f]) => [c, { life: 'Life science', physical: 'Physical science', earth: 'Earth and space science', engineering: 'Engineering design' }[f], t, '', f]);
