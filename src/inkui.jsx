@@ -76,7 +76,7 @@ export function ElementsPop({ s, onPick, onClose }) {
         {all.map((el) => <button key={el.id} class="el-btn" aria-label={'Add ' + el.name} title={el.name} onClick={() => onPick(el)}
           onContextMenu={(e) => { if (el.builtIn) return; e.preventDefault(); update((x) => { x.elements = x.elements.filter((y) => y.id !== el.id); }, { undoable: true }); toast('Element removed'); }}><ElementThumb el={el} /></button>)}
       </div>
-      {!(s.elements || []).length && <p class="muted" style={{ fontSize: 13, margin: 0 }}>Lasso any drawing and save it here.</p>}
+      {!(s.elements || []).length && <p class="muted" style={{ fontSize: 13, margin: 0 }}>Lasso a drawing to save it.</p>}
     </div>
   );
 }

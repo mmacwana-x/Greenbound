@@ -8,8 +8,8 @@ import { FormatBar } from './format.jsx';
 import { short, lessonProgress } from '../util.js';
 
 const STAGE_ROWS = [
-  ['1', 'Desired results', [['goal', 'Goal', 'The standards this unit is built on'], ['transfer', 'Transfer goal', 'What students can do on their own, later'], ['understanding', 'Understanding', 'The big idea students should come to see'], ['question', 'Driving question', 'The question that pulls the unit along'], ['knowledge', 'Knowledge', 'What students will know'], ['skills', 'Skills', 'What students will be able to do']]],
-  ['2', 'Evidence', [['criteria', 'Grading criteria', 'How the work is judged'], ['task', 'Performance task', 'The main task that shows understanding'], ['other', 'Other evidence', 'Quizzes, exit tickets, observations']]]
+  ['1', 'Desired results', [['goal', 'Goal', 'Goal…'], ['transfer', 'Transfer goal', 'Transfer goal…'], ['understanding', 'Understanding', 'Understanding…'], ['question', 'Driving question', 'Driving question…'], ['knowledge', 'Knowledge', 'Knowledge…'], ['skills', 'Skills', 'Skills…']]],
+  ['2', 'Evidence', [['criteria', 'Grading criteria', 'Grading criteria…'], ['task', 'Performance task', 'Performance task…'], ['other', 'Other evidence', 'Other evidence…']]]
 ];
 
 export function PlanView({ s, unit, setPresent }) {
@@ -43,7 +43,7 @@ export function PlanView({ s, unit, setPresent }) {
                 {rows.map(([k, label, ph]) => (
                   <div key={k} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 16, alignItems: 'baseline' }} class="rg-tight">
                     <span class="muted" style={{ fontSize: 13 }}>{label}</span>
-                    <Editable html={unit.plan[k]} onChange={set(k)} ph={ph} label={label} style={{ fontSize: 15 }} />
+                    <Editable html={unit.plan[k]} onChange={set(k)} ph={ph} label={label} class="typed" style={{ fontSize: 15 }} />
                   </div>
                 ))}
               </div>

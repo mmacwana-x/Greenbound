@@ -20,10 +20,9 @@ function LinkDeck({ unit, code, onClose }) {
   return (
     <Dialog title="Google Slides" onClose={onClose} width={460}>
       <form onSubmit={(e) => { e.preventDefault(); save(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <label class="label" for="gs-link">Link to the deck</label>
-        <input id="gs-link" class="input" type="url" inputMode="url" autoComplete="off" placeholder="https://docs.google.com/presentation/d/…" value={v} onInput={(e) => setV(e.currentTarget.value)} ref={(el) => el && !el.dataset.f && (el.dataset.f = 1, el.focus())} />
-        {v && !ok && <span class="note" style={{ color: 'var(--error)' }}>That isn’t a Google Slides link. Copy it from the deck’s address bar or Share.</span>}
-        <span class="note">For it to show here, set the deck to Share › Anyone with the link, or File › Share › Publish to web.</span>
+        <input id="gs-link" aria-label="Google Slides link" class="input" type="url" inputMode="url" autoComplete="off" placeholder="Google Slides link…" value={v} onInput={(e) => setV(e.currentTarget.value)} ref={(el) => el && !el.dataset.f && (el.dataset.f = 1, el.focus())} />
+        {v && !ok && <span class="note" style={{ color: 'var(--error)' }}>Not a Google Slides link.</span>}
+        <span class="note">Share the deck as Anyone with the link.</span>
         <button class="btn" disabled={!ok}>Link deck</button>
       </form>
     </Dialog>
@@ -141,7 +140,7 @@ function Board({ unit }) {
               </div>
             ))}
             <form onSubmit={(e) => { e.preventDefault(); add(k); }} style={{ display: 'flex', gap: 6 }}>
-              <input class="input" placeholder="Add a sticky" aria-label={'Add to ' + name} value={draft[k] || ''} onInput={(e) => setDraft({ ...draft, [k]: e.currentTarget.value })} />
+              <input class="input" placeholder="Sticky…" aria-label={'Add to ' + name} value={draft[k] || ''} onInput={(e) => setDraft({ ...draft, [k]: e.currentTarget.value })} />
               <button class="ib" type="submit" aria-label="Add" style={{ background: 'var(--text)', color: 'var(--bg)' }}><Icon d="plus" size={16} /></button>
             </form>
           </div>

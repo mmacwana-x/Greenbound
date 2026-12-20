@@ -50,8 +50,8 @@ export function LessonView({ s, unit }) {
         <AgendaEditor unit={unit} code={it.code} period={period} />
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32 }} class="rg">
-          {listEditor('materials', 'Materials', null, 'Add material')}
-          {listEditor('safety', 'Safety', 'warning', 'Add a safety rule')}
+          {listEditor('materials', 'Materials', null, 'Material…')}
+          {listEditor('safety', 'Safety', 'warning', 'Safety rule…')}
         </div>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -69,7 +69,7 @@ export function LessonView({ s, unit }) {
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h2 class="h2">Notes</h2>
-          <Editable html={L.notes} ph="Reflections, timing notes, Claude drafts you added" label="Lesson notes" onChange={(v) => v !== L.notes && up((l) => { l.notes = v; })} style={{ fontSize: 15 }} />
+          <Editable class="typed" html={L.notes} ph="Notes…" label="Lesson notes" onChange={(v) => v !== L.notes && up((l) => { l.notes = v; })} style={{ fontSize: 15 }} />
         </section>
       </div>
     </div>
@@ -94,8 +94,8 @@ export function AgendaEditor({ unit, code, period, compact }) {
         {L.agenda.map((r, i) => (
           <div key={r.id} class="rowline" style={{ alignItems: 'center' }}>
             <input type="number" min="0" value={r.min} aria-label={'Minutes for ' + r.name} onChange={(e) => up((l) => { l.agenda[i].min = +e.currentTarget.value || 0; })} style={{ width: 56, border: 'none', background: 'transparent', fontSize: 22, fontWeight: 300, padding: 0 }} />
-            <Field value={r.name} ph="Step" label="Step name" onChange={(v) => up((l) => { l.agenda[i].name = v; })} style={{ width: 120, fontWeight: 600, fontSize: 14 }} />
-            <Field value={r.what} ph="What happens" label={'What happens in ' + r.name} onChange={(v) => up((l) => { l.agenda[i].what = v; })} style={{ flex: 1, fontSize: 14, color: 'var(--soft)' }} />
+            <Field value={r.name} ph="Step…" label="Step name" onChange={(v) => up((l) => { l.agenda[i].name = v; })} style={{ width: 120, fontWeight: 600, fontSize: 14 }} />
+            <Field value={r.what} ph="What happens…" label={'What happens in ' + r.name} onChange={(v) => up((l) => { l.agenda[i].what = v; })} style={{ flex: 1, fontSize: 14, color: 'var(--soft)' }} />
             <button class="ib sm noprint" aria-label={(i === L.main ? 'Main activity: ' : 'Make main activity: ') + r.name} aria-pressed={String(i === L.main)} onClick={() => up((l) => { l.main = i; })}><span class="dot" style={{ margin: 0, background: i === L.main ? 'var(--acc)' : 'var(--off)' }} /></button>
             <button class="ib sm noprint" aria-label={'Remove ' + r.name} onClick={() => { up((l) => { l.agenda.splice(i, 1); if (l.main >= l.agenda.length) l.main = 0; }); toast('Step removed', { label: 'Undo', run: undo }); }}><Icon d="x" size={14} /></button>
           </div>

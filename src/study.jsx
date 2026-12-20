@@ -60,8 +60,8 @@ export function CardEditor({ s, id, close }) {
   const save = () => { update((x) => { const y = x.cards.find((z) => z.id === id); y.front = front.trim(); y.back = back.trim(); }, { undoable: true }); close(); toast('Card saved'); };
   return (
     <Dialog title="Review card" onClose={save} width={520}>
-      <div class="rc-face">{c.img ? <CardFace c={c} side="front" /> : <textarea class="field" rows={2} aria-label="Front" placeholder="Question or term" value={front} onInput={(e) => setFront(e.currentTarget.value)} />}</div>
-      <textarea class="field" rows={3} aria-label="Answer" placeholder="Answer" value={back} onInput={(e) => setBack(e.currentTarget.value)} autoFocus />
+      <div class="rc-face">{c.img ? <CardFace c={c} side="front" /> : <textarea class="field" rows={2} aria-label="Front" placeholder="Question…" value={front} onInput={(e) => setFront(e.currentTarget.value)} />}</div>
+      <textarea class="field" rows={3} aria-label="Answer" placeholder="Answer…" value={back} onInput={(e) => setBack(e.currentTarget.value)} autoFocus />
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button class="ib" aria-label="Delete card" title="Delete card" onClick={() => { update((x) => { x.cards = x.cards.filter((z) => z.id !== id); }, { undoable: true }); close(); toast('Card deleted', { label: 'Undo', run: undo }); }}><Icon d="trash" size={18} /></button>
         <button class="ib tinted" aria-label="Save card" title="Save" onClick={save}><Icon d="check" size={20} /></button>

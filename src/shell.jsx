@@ -331,9 +331,9 @@ function Inspector(props) {
 
 function Details({ s, unit, t, setModal }) {
   const it = unit.items.find((i) => i.code === s.ui.sel || i.id === s.ui.sel);
-  if (!it) return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Select a card or lesson to see its details.</p>;
+  if (!it) return <p class="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Select a card.</p>;
   const set = (k) => (v) => updUnit((u) => { u.items.find((i) => i.id === it.id)[k] = v; }, { undoable: true });
-  const kind = kindOf(it.code) + (s.settings.ubd ? ` (${it.code})` : '');
+  const kind = kindOf(it.code);
   const dims = [['std', 'Standard', 'var(--text)'], ['sep', 'Practice', t.B], ['dci', 'Core idea', t.O], ['ccc', 'Crosscutting concept', t.G]];
   const remove = () => {
     updUnit((u) => { u.items = u.items.filter((i) => i.id !== it.id); u.links = u.links.filter(([a, b]) => a !== it.id && b !== it.id); delete u.lessons[it.code]; }, { undoable: true });
@@ -343,7 +343,7 @@ function Details({ s, unit, t, setModal }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <textarea class="field" rows={2} aria-label="Title" value={it.title} onBlur={(e) => e.currentTarget.value !== it.title && set('title')(e.currentTarget.value)} style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', resize: 'none', lineHeight: 1.2 }} />
-        <span class="muted" style={{ fontSize: 13 }}>{STAGES[it.stage]}, {kind}</span>
+        <span class="muted" style={{ fontSize: 13 }}>{kind}</span>
       </div>
       {it.stage === 3 && unit.lessons[it.code] && <>
         <label class="days-row">Days<input type="number" min="1" max="10" value={unit.lessons[it.code].days} aria-label="Class days for this lesson" onChange={(e) => updUnit((u) => { u.lessons[it.code].days = Math.max(1, +e.currentTarget.value || 1); }, { undoable: true })} /></label>
@@ -355,17 +355,17 @@ function Details({ s, unit, t, setModal }) {
         {dims.map(([k, label, c]) => (
           <div key={k} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 14 }}>
             <span class="dot" style={{ background: c, margin: '15px 0 0', flex: 'none' }} aria-hidden="true" />
-            <StdPicker key={it.id + k} kind={k} value={it[k]} onChange={set(k)} ph={'Choose a ' + label.toLowerCase()} label={label} />
+            <StdPicker key={it.id + k} kind={k} value={it[k]} onChange={set(k)} ph={label + '…'} label={label} />
           </div>
         ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
         <span class="label">Alignment</span>
-        <textarea class="field" rows={2} value={it.align} placeholder="What this card supports or proves" onBlur={(e) => set('align')(e.currentTarget.value)} style={{ fontSize: 14, lineHeight: 1.5, resize: 'none', color: 'var(--soft)' }} />
+        <textarea class="field" rows={2} value={it.align} placeholder="Alignment…" onBlur={(e) => set('align')(e.currentTarget.value)} style={{ fontSize: 14, lineHeight: 1.5, resize: 'none', color: 'var(--soft)' }} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
         <span class="label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Icon d="pencil" size={14} />Margin note</span>
-        <textarea class="field" rows={2} value={it.note} placeholder="A note to yourself" onBlur={(e) => set('note')(e.currentTarget.value)} style={{ fontSize: 14, lineHeight: 1.5, resize: 'none', fontStyle: 'italic', color: 'var(--ink)' }} />
+        <textarea class="field" rows={2} value={it.note} placeholder="Note…" onBlur={(e) => set('note')(e.currentTarget.value)} style={{ fontSize: 14, lineHeight: 1.5, resize: 'none', fontStyle: 'italic', color: 'var(--ink)' }} />
       </div>
       <button class="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={remove}>Delete card</button>
     </div>
@@ -383,11 +383,11 @@ function Sources({ unit }) {
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Papers, simulations and videos for this unit.</p>
+      
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <input class="input" placeholder="Title (optional)" aria-label="Source title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
+        <input class="input" placeholder="Title…" aria-label="Source title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
         <div style={{ display: 'flex', gap: 8 }}>
-          <input class="input" placeholder="Link" aria-label="Source link" type="url" value={url} onInput={(e) => setUrl(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          <input class="input" placeholder="Link…" aria-label="Source link" type="url" value={url} onInput={(e) => setUrl(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
           <button class="ib" style={{ background: 'var(--text)', color: 'var(--bg)' }} aria-label="Add source" onClick={add}><Icon d="plus" size={16} /></button>
         </div>
       </div>

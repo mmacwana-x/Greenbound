@@ -501,7 +501,7 @@ export function BoardView({ s, unit, setModal, upd }) {
             return (
               <div key={st.id} data-obj={key('sticky', st.id)} class="sticky-obj" style={{ left: st.x + o[0], top: st.y + o[1], transform: s.settings.motion ? 'none' : 'rotate(-2deg)', outline: on ? '2px solid var(--acc2)' : 'none' }}>
                 <div class="grip" aria-hidden="true" />
-                <textarea id={'st-' + st.id} aria-label="Sticky note" class="hand" defaultValue={st.text} placeholder="Write here" onPointerDown={(e) => { e.stopPropagation(); if (e.button === 0) startHold(e, new Set([key('sticky', st.id)])); }}
+                <textarea id={'st-' + st.id} aria-label="Sticky note" class="hand" defaultValue={st.text} placeholder="Write…" onPointerDown={(e) => { e.stopPropagation(); if (e.button === 0) startHold(e, new Set([key('sticky', st.id)])); }}
                   onBlur={(e) => { const v = e.currentTarget.value; if (v !== st.text) updUnit((u) => { u.stickies.find((x) => x.id === st.id).text = v; }, { undoable: true }); }} />
               </div>
             );
@@ -600,7 +600,6 @@ export function PenSettings({ kind, pen, setPen, onClose }) {
         <div class="slider-row"><span>Stability</span><Slider min={0} max={0.9} step={0.05} value={pen.stability} every={50} onChange={(v) => setPen({ stability: v })} label="Stability" format={(v) => Math.round(v * 100)} /></div>
         <label class="slider-row"><span>Pressure</span><span style={{ flex: 1 }} /><button class="switch" role="switch" aria-checked={String(!!pen.pressureOn)} aria-label="Pressure changes thickness" onClick={() => setPen({ pressureOn: !pen.pressureOn })}><span /></button></label>
       </>}
-      {!hl && <p class="muted" style={{ fontSize: 12, margin: 0 }}>Draw a shape and hold to snap it clean.</p>}
     </div>
   );
 }

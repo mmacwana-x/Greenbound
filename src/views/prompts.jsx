@@ -6,10 +6,10 @@ import { ARCS, fillFromPrompts } from '../model.js';
 import { text } from '../util.js';
 
 const STEPS = [
-  ['understanding', 'What should students understand by the end?', 'Backward design starts from what lasts (Wiggins & McTighe).', 'Structure determines what a molecule can do'],
-  ['question', 'What will they wonder about?', 'Anchor the unit in a phenomenon students can puzzle over (Reiser et al.).', 'Why can some people digest milk and others can’t?'],
-  ['task', 'How will they show it?', 'Plan the evidence before the lessons.', 'Design a lactase test strip for the school nurse'],
-  ['lessons', 'How should the lessons run?', 'Each lesson: review, do, make sense, check (Rosenshine).', '']
+  ['understanding', 'What should students understand by the end?', 'Wiggins & McTighe', 'Big idea…'],
+  ['question', 'What will they wonder about?', 'Reiser et al.', 'Phenomenon or question…'],
+  ['task', 'How will they show it?', 'Wiggins & McTighe', 'Performance task…'],
+  ['lessons', 'How should the lessons run?', 'Rosenshine', '']
 ];
 
 export function PlanPrompts({ s, unit, onClose }) {
@@ -31,7 +31,7 @@ export function PlanPrompts({ s, unit, onClose }) {
       <form class="prompts" onSubmit={(e) => { e.preventDefault(); last ? done() : setI(i + 1); }}>
         <div class="prompt-dots" aria-label={`Step ${i + 1} of ${STEPS.length}`}>{STEPS.map((_, k) => <span key={k} class={k <= i ? 'on' : ''} />)}</div>
         <label class="prompt-q" for={'pq-' + key}>{title}</label>
-        <p class="note">{why}</p>
+        <p class="note prompt-src">{why}</p>
         {key !== 'lessons'
           ? <textarea id={'pq-' + key} class="field prompt-a" rows={3} placeholder={ph} value={a[key]} onInput={(e) => setA({ ...a, [key]: e.currentTarget.value })}
               ref={(el) => el && el.dataset.k !== key && (el.dataset.k = key, el.focus())} />

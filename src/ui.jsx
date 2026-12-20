@@ -191,7 +191,7 @@ export function Editable({ html, onChange, ph, style, class: cls = '', label, si
   const commit = () => { if (ref.current) { clearTimeout(timer.current); const h = clean(); if (h !== html) onChange(h); } };
   commitR.current = () => { if (timer.current || focused.current) commit(); };
   return (
-    <div ref={ref} class={'ed ' + cls} style={style} contentEditable data-ph={ph} role="textbox" aria-label={label || ph} aria-multiline={single ? 'false' : 'true'}
+    <div ref={ref} class={'ed ' + cls} style={style} contentEditable data-ph={ph} role="textbox" aria-label={label || ph?.replace(/…$/, '')} aria-multiline={single ? 'false' : 'true'}
       onFocus={() => { focused.current = true; }}
       onBlur={() => { focused.current = false; commit(); }}
       onInput={(e) => { if (md && e.inputType === 'insertText') markdown(e, ref.current); hydrate(ref.current); clearTimeout(timer.current); timer.current = setTimeout(commit, 500); }}
@@ -227,7 +227,7 @@ export function Field({ value, onChange, ph, class: cls = '', style, label, type
   useEffect(() => setV(value ?? ''), [value]);
   const live = useRef(); live.current = () => { if (v !== (value ?? '')) onChange(type === 'number' ? Number(v) : v); };
   useEffect(() => onHide(() => live.current()), []);
-  return <input id={id} class={'field ' + cls} style={style} type={type} value={v} placeholder={ph} aria-label={label || ph}
+  return <input id={id} class={'field ' + cls} style={style} type={type} value={v} placeholder={ph} aria-label={label || ph?.replace(/…$/, '')}
     onInput={(e) => setV(e.currentTarget.value)} onBlur={() => { if (v !== value) onChange(type === 'number' ? Number(v) : v); }}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }

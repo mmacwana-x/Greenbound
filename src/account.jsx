@@ -77,10 +77,10 @@ function Passphrase({ st, email }) {
       {/* Lets Passwords save it under your Google address */}
       <input type="email" autocomplete="username" value={email} readOnly hidden />
       <div class="acct-field">
-        <input class="input" type={show ? 'text' : 'password'} autocomplete={first ? 'new-password' : 'current-password'} placeholder="8 or more characters" aria-label="Sync passphrase" value={p} onInput={(e) => setP(e.currentTarget.value)} />
+        <input class="input" type={show ? 'text' : 'password'} autocomplete={first ? 'new-password' : 'current-password'} placeholder="Passphrase…" aria-label="Sync passphrase" value={p} onInput={(e) => setP(e.currentTarget.value)} />
         <button type="button" class="ib" aria-label={show ? 'Hide passphrase' : 'Show passphrase'} aria-pressed={String(show)} onClick={() => setShow(!show)}><Icon d="eye" size={18} /></button>
       </div>
-      {first && <input class="input" type={show ? 'text' : 'password'} autocomplete="new-password" placeholder="Again, to check" aria-label="Type the passphrase again" value={p2} onInput={(e) => setP2(e.currentTarget.value)} />}
+      {first && <input class="input" type={show ? 'text' : 'password'} autocomplete="new-password" placeholder="Again…" aria-label="Type the passphrase again" value={p2} onInput={(e) => setP2(e.currentTarget.value)} />}
       {st.error && <p class="acct-err" role="alert">{st.error}</p>}
       <button class="btn primary" disabled={!ok || st.phase === 'checking' || waiting} type="submit">{st.phase === 'checking' ? 'Checking…' : waiting ? 'Looking for your copy…' : 'Turn on sync'}</button>
     </form>
@@ -105,7 +105,7 @@ function SetupId() {
   return (
     <div class="acct-setup">
       <label class="label" for="id-g">Google client ID</label>
-      <input id="id-g" class="input" placeholder="…apps.googleusercontent.com" value={g} onInput={(e) => setG(e.currentTarget.value)} onBlur={() => setAppId('gdrive', g)} />
+      <input id="id-g" class="input" placeholder="Client ID…" value={g} onInput={(e) => setG(e.currentTarget.value)} onBlur={() => setAppId('gdrive', g)} />
     </div>
   );
 }

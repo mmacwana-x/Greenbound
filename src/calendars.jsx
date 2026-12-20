@@ -72,10 +72,10 @@ export function CalendarsSheet({ s, close }) {
             ))}
           </div>
         )}
-        <p class="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>Paste a calendar link (Canvas: Calendar › Calendar Feed) to keep it up to date, or import an .ics file from Google, Outlook, Apple or your district.</p>
+        <p class="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>Paste a calendar link, or import an .ics file.</p>
         {err && <p role="alert" style={{ fontSize: 14, color: 'var(--O)', fontWeight: 600 }}>{err}</p>}
         <form class="feed-row" onSubmit={(e) => { e.preventDefault(); link.trim() && fromLink(); }}>
-          <input class="input" type="url" inputmode="url" placeholder="Calendar link, like your Canvas Calendar Feed" aria-label="Calendar link" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
+          <input class="input" type="url" inputmode="url" placeholder="Calendar link…" aria-label="Calendar link" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
           <button class="ib tinted" type="submit" aria-label="Add calendar from link" disabled={!link.trim() || busy}><Icon d={busy ? 'sync' : 'arrowRight'} size={18} class={busy ? 'spin' : ''} /></button>
         </form>
         <button class="btn ghost" style={{ alignSelf: 'flex-start' }} onClick={() => file.current.click()}><Icon d="download" size={16} />Import a file instead</button>

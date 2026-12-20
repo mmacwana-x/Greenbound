@@ -23,6 +23,11 @@ Close to launch. One rule throughout: only what you're using is on screen.
 - A unit opens to its lessons, with a Lessons / Plan switch for the UbD stages.
 - The notebook's Pencil tray folds to the tool in hand; the arrow opens the rest.
 
+**Less text** (5.0.4)
+- Every place you type looks the same: a soft shaded tab with a typewriter line that turns your accent color while you type.
+- Placeholders are a short name and "…"; no example text.
+- Instructions that only repeated the obvious are gone; warnings that protect your work stay, shorter.
+
 **Board and plan, together** (5.0.3)
 - Plan with prompts: four short questions build the unit. You give the understanding, the question students wonder about, the task, and how many lessons and minutes; it fills the goal cards and a lesson arc (storyline, 5E, design or backward design) with timed agendas. New units start here. Lessons you've edited are kept if you run it again.
 - The board's + adds a lesson, card, sticky note or photo where you're looking, in one tap.

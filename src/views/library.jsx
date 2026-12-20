@@ -160,15 +160,14 @@ export function LibraryView({ s, setModal, dark }) {
         {folders.map((f) => <button key={f.id} class="lib-row" aria-current={folder === f.id ? 'page' : undefined} onClick={() => { setFolder(folder === f.id ? null : f.id); setSec('all'); }}
           onContextMenu={(e) => { e.preventDefault(); openContext(e.clientX, e.clientY, [['Rename', 'compose', () => setDlg({ kind: 'folder', f })], ['Delete folder', 'trash', () => { update((x) => { x.folders = x.folders.filter((y) => y.id !== f.id); for (const l of [x.books, x.boards, x.units, x.notes]) l.forEach((o) => { if (o.folder === f.id) o.folder = null; }); }, { undoable: true }); setFolder(null); }, { destructive: true }]], f.name); }}>
           <span class="folder-dot" style={{ background: f.color }} /><span class="grow">{f.name}</span></button>)}
-        {!folders.length && <p class="muted" style={{ fontSize: 13, padding: '4px 12px' }}>Group anything into colored folders.</p>}
-        <span style={{ flex: 1 }} />
+                <span style={{ flex: 1 }} />
         {due > 0 && <button class="lib-row review" onClick={() => setDlg({ kind: 'review' })}><Icon d="cards" size={18} /><span class="grow">Review</span><span class="lib-badge">{due}</span></button>}
         <button class="lib-row" onClick={() => ui({ view: 'notes', notesFilter: 'trash' })}><Icon d="trash" size={18} /><span class="grow">Recently deleted</span><span class="muted lib-n">{s.trash.length || ''}</span></button>
       </nav>
       <section class="lib-main" aria-label={folder ? folders.find((f) => f.id === folder)?.name : SECTIONS.find((x) => x[0] === sec)?.[1]}>
         <div class="lib-top">
           <h1 class="h1 serif">{folder ? folders.find((f) => f.id === folder)?.name : SECTIONS.find((x) => x[0] === sec)?.[1]}</h1>
-          <label class="lib-search"><Icon d="search" size={18} /><input type="search" aria-label="Search, handwriting included" placeholder="Search, handwriting included" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
+          <label class="lib-search"><Icon d="search" size={18} /><input type="search" aria-label="Search, handwriting included" placeholder="Search…" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
           <button class="ib" aria-label={sort === 'name' ? 'Sorted by name. Sort by date' : 'Sorted by date. Sort by name'} title="Sort" onClick={() => { const v = sort === 'name' ? 'recent' : 'name'; setSort(v); ui({ libSort: v }); }}><Icon d="sort" size={20} /></button>
         </div>
         {list.length ? <div class="lib-grid">{list.map((it) => <Cover key={it.type + it.id} it={it} folders={folders} onRename={(x) => setDlg({ kind: 'rename', it: x })} onColor={(x) => setDlg({ kind: 'color', it: x })} />)}</div>
@@ -206,7 +205,7 @@ function NewBook({ close, folder, dark }) {
   const make = () => { const b = newBook(title.trim() || 'New notebook', paper, color, tone, land); b.folder = folder || null; update((x) => { x.books.unshift(b); x.ui.view = 'book'; x.ui.bookId = b.id; x.ui.tool = 'pen'; }, { undoable: true }); close(); };
   return (
     <Dialog title="New notebook" onClose={close} width={560}>
-      <input class="input" aria-label="Notebook name" placeholder="Name" value={title} onInput={(e) => setTitle(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && make()} autoFocus />
+      <input class="input" aria-label="Notebook name" placeholder="Name…" value={title} onInput={(e) => setTitle(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && make()} autoFocus />
       <div class="paper-pick" role="radiogroup" aria-label="Paper">
         {PAPERS.map(([k, n]) => <button key={k} role="radio" aria-checked={String(paper === k)} onClick={() => setPaper(k)}><span class="paper-swatch" style={{ aspectRatio: land ? '1056 / 816' : '816 / 1056', ...paperCss({ paper: k, tone, w: land ? 1056 : 816, h: land ? 816 : 1056 }, 0.1) }} /><span>{n}</span></button>)}
       </div>
@@ -229,7 +228,7 @@ function FolderDialog({ f, close }) {
   const save = () => { const n = name.trim() || 'New folder'; update((x) => { if (f) Object.assign(x.folders.find((y) => y.id === f.id), { name: n, color }); else x.folders.push({ id: uid(), name: n, color }); }, { undoable: true }); close(); };
   return (
     <Dialog title={f ? 'Folder' : 'New folder'} onClose={close} width={440}>
-      <input class="input" aria-label="Folder name" placeholder="Name" value={name} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && save()} autoFocus />
+      <input class="input" aria-label="Folder name" placeholder="Name…" value={name} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && save()} autoFocus />
       <div class="swatches" role="radiogroup" aria-label="Folder color">{COVERS.map((c) => <button key={c} role="radio" aria-label="Folder color" aria-checked={String(color === c)} style={{ background: c }} onClick={() => setColor(c)} />)}</div>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button class="btn primary" onClick={save}><Icon d="check" size={18} />Save</button></div>
     </Dialog>

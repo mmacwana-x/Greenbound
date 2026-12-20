@@ -106,7 +106,7 @@ function NoteLinkPicker({ s, onPick, onClose }) {
   const list = s.notes.filter((n) => n.id !== s.ui.noteId && (n.title || '').toLowerCase().includes(q.toLowerCase())).slice(0, 30);
   return (
     <Dialog title="Link to a note" onClose={onClose} width={480}>
-      <input class="input" autoFocus placeholder="Search note titles" aria-label="Search note titles" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+      <input class="input" autoFocus placeholder="Search notes…" aria-label="Search note titles" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       <div class="rows">
         {list.map((n) => <button key={n.id} class="rowline" style={{ border: 'none', borderBottom: '1px solid var(--rule)', background: 'transparent', textAlign: 'left' }} onClick={() => onPick(n)}><Icon d="notebook" size={18} /><span class="grow">{n.title || 'Untitled'}</span></button>)}
         {!list.length && <p class="muted" style={{ fontSize: 13, padding: '12px 0' }}>No other notes yet. Type [[ in a note to link one.</p>}

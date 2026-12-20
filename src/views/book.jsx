@@ -331,7 +331,7 @@ function BookInner({ s, setModal, book }) {
                   {hover && hover[0] === i && !stroke && <circle cx={hover[1]} cy={hover[2]} r={tool === 'erase' ? 8 / zoom : Math.max(1.5, (tool === 'hl' ? pen.hlSize : pen.size) / 2)} fill={tool === 'erase' ? 'none' : inkColor({ color: tool === 'hl' ? pen.hlColor : pen.color }, true)} fill-opacity={tool === 'hl' ? 0.4 : 0.85} stroke="#7E8A84" stroke-width={1 / zoom} />}
                 </svg>
                 {(pg.texts || []).map((t) => { const o = dragOff(i, 'text:' + t.id); return (
-                  <textarea key={t.id} id={'tx-' + t.id} class={'page-text' + (sel.page === i && sel.keys.has('text:' + t.id) ? ' on' : '')} aria-label="Text box" placeholder="Type here" defaultValue={t.text}
+                  <textarea key={t.id} id={'tx-' + t.id} class={'page-text' + (sel.page === i && sel.keys.has('text:' + t.id) ? ' on' : '')} aria-label="Text box" placeholder="Type…" defaultValue={t.text}
                     style={{ left: (t.x + o[0]) * zoom, top: (t.y + o[1]) * zoom, width: (t.w || 320) * zoom, fontSize: (t.size || 18) * zoom, color: pg.pdf != null ? '#1B2A3A' : toneOf(pg).ink }}
                     onPointerDown={(e) => { if (tool === 'select' || tool === 'text') e.stopPropagation(); }}
                     onInput={(e) => { e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = e.currentTarget.scrollHeight + 'px'; }}

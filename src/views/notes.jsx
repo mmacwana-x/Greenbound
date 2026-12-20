@@ -118,7 +118,7 @@ export function NotesRail({ s }) {
       {row('trash', 'Recently deleted', 'trash', s.trash.length || null)}
       {naming && <Dialog title={naming.id ? 'Rename notebook' : 'New notebook'} onClose={() => setNaming(null)} width={420}>
         <form onSubmit={(e) => { e.preventDefault(); const name = naming.name.trim(); if (!name) return; if (naming.id) update((x) => { x.notebooks.find((b) => b.id === naming.id).name = name; }, { undoable: true }); else { const id = 'nb-' + uid(); update((x) => { x.notebooks.push({ id, name }); x.ui.notesFilter = 'nb:' + id; }, { undoable: true }); } setNaming(null); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <input class="input" autoFocus aria-label="Notebook name" placeholder="For example: Biochemistry 9" value={naming.name} onInput={(e) => setNaming({ ...naming, name: e.currentTarget.value })} />
+          <input class="input" autoFocus aria-label="Notebook name" placeholder="Notebook name…" value={naming.name} onInput={(e) => setNaming({ ...naming, name: e.currentTarget.value })} />
           <button class="btn" type="submit" style={{ alignSelf: 'flex-end' }}>{naming.id ? 'Rename' : 'Create'}</button>
         </form>
       </Dialog>}
@@ -148,7 +148,7 @@ export function NotesView({ s }) {
           <button class="ib" style={{ background: 'var(--card)', color: 'var(--text)' }} aria-label="New note" aria-haspopup="menu" aria-expanded={String(menu === 'new')} onClick={() => setMenu(menu === 'new' ? null : 'new')}><Icon d="compose" size={18} /></button>
           {menu === 'new' && <Menu label="New note" onClose={() => setMenu(null)} style={{ top: 48, right: 0 }} items={templates} />}
         </div>
-        <input class="input" type="search" placeholder="Search notes, tags and photos" aria-label="Search notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+        <input class="input" type="search" placeholder="Search…" aria-label="Search notes" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
         <div class="list-anim">
           {list.map((n) => <NoteRow key={n.id} s={s} n={n} current={cur?.id === n.id} oneBook={s.notebooks.length < 2} />)}
         </div>
@@ -203,7 +203,7 @@ function NoteEditor({ s, note, back }) {
       <div class="scroll note-scroll" style={{ padding: '80px 48px 120px' }}>
         <article class="fade-in" style={{ zoom: 'var(--zoom)', maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12, borderBottom: '1px solid var(--rule)', position: 'relative' }}>
-            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="New note" label="Note title" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.12, fontFamily: 'var(--doc-font)' }} />
+            <Field value={note.title} onChange={(v) => setN({ title: v })} ph="Title…" label="Note title" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.12, fontFamily: 'var(--doc-font)' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }} class="muted">
               <span>Edited {when(note.updated)}{s.notebooks.length > 1 ? ', ' + (book?.name || 'Notes') : ''}</span>
               <span style={{ flex: 1 }} />
@@ -216,7 +216,7 @@ function NoteEditor({ s, note, back }) {
           {isLockedView ? (
             <div class="empty" style={{ padding: '64px 0' }}><Icon d="lock" size={32} /><span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text)' }}>This note is locked</span><span>Enter your notes passcode to view it.</span><button class="btn" onClick={() => setSheet('unlock')}>View note</button></div>
           ) : (
-            <Editable html={body} onChange={saveBody} ph="Start writing" label="Note text" style={{ fontSize: 17, minHeight: 320 }} />
+            <Editable html={body} onChange={saveBody} ph="Write…" label="Note text" style={{ fontSize: 17, minHeight: 320 }} />
           )}
           {backlinks.length > 0 && !isLockedView && (
             <section class="noprint" style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--rule)', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -228,7 +228,7 @@ function NoteEditor({ s, note, back }) {
       </div>
       {(sheet === 'create') && <PasscodeSheet mode="create" onClose={() => setSheet(null)} onDone={async (rec) => { setS({ lock: rec }); setSheet(null); const box = await lock.seal(note.html || ''); setN({ locked: box, html: '' }, true); toast('Note locked'); }} />}
       {(sheet === 'unlock' || sheet === 'unlock-then-lock') && <PasscodeSheet mode="unlock" record={s.settings.lock} onClose={() => setSheet(null)} onDone={async () => { const then = sheet; setSheet(null); if (then === 'unlock-then-lock') { const box = await lock.seal(note.html || ''); setN({ locked: box, html: '' }, true); toast('Note locked'); } }} />}
-      {sheet === 'template' && <NameSheet title="Save as template" ph="Template name" initial={note.title} onClose={() => setSheet(null)} onDone={(name) => { update((x) => { x.templates.push({ id: 'tpl-' + uid(), name, title: note.title, html: note.html }); }, { undoable: true }); setSheet(null); toast(`“${name}” is in the New note menu`); }} />}
+      {sheet === 'template' && <NameSheet title="Save as template" ph="Template name…" initial={note.title} onClose={() => setSheet(null)} onDone={(name) => { update((x) => { x.templates.push({ id: 'tpl-' + uid(), name, title: note.title, html: note.html }); }, { undoable: true }); setSheet(null); toast(`“${name}” is in the New note menu`); }} />}
     </>
   );
 }
@@ -262,8 +262,8 @@ export function PasscodeSheet({ mode, record, onDone, onClose }) {
     <Dialog title={mode === 'create' ? 'Set a notes passcode' : 'Enter notes passcode'} onClose={onClose} width={420}>
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {mode === 'create' && <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Locked notes are encrypted on this device with this passcode. If you forget it, locked notes can’t be recovered.</p>}
-        <input class="input" type="password" autoFocus autocomplete={mode === 'create' ? 'new-password' : 'current-password'} aria-label="Passcode" placeholder="Passcode" value={a} onInput={(e) => setA(e.currentTarget.value)} />
-        {mode === 'create' && <input class="input" type="password" autocomplete="new-password" aria-label="Confirm passcode" placeholder="Confirm passcode" value={b} onInput={(e) => setB(e.currentTarget.value)} />}
+        <input class="input" type="password" autoFocus autocomplete={mode === 'create' ? 'new-password' : 'current-password'} aria-label="Passcode" placeholder="Passcode…" value={a} onInput={(e) => setA(e.currentTarget.value)} />
+        {mode === 'create' && <input class="input" type="password" autocomplete="new-password" aria-label="Confirm passcode" placeholder="Again…" value={b} onInput={(e) => setB(e.currentTarget.value)} />}
         {err && <span role="alert" style={{ fontSize: 13, color: 'var(--O)', fontWeight: 600 }}>{err}</span>}
         <button class="btn" type="submit" disabled={busy || !a} style={{ alignSelf: 'flex-end' }}>{busy ? 'One moment…' : mode === 'create' ? 'Set passcode' : 'Unlock'}</button>
       </form>

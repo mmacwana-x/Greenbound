@@ -65,7 +65,7 @@ function Settings({ s, modal, close, setModal }) {
             {tab === 'general' && <div class="rows">
               <div class="field-row">
                 <label class="label" for="nm">Your name</label>
-                <input id="nm" class="input" placeholder="Shown in the sidebar" autocomplete="name" defaultValue={st.name} onBlur={(e) => setS({ name: e.currentTarget.value.trim() })} />
+                <input id="nm" class="input" placeholder="Your name…" autocomplete="name" defaultValue={st.name} onBlur={(e) => setS({ name: e.currentTarget.value.trim() })} />
               </div>
               <Row name="Class period" note="Sets the agenda total in every lesson.">
                 <label class="num-field"><input type="number" min="20" max="120" value={st.period} aria-label="Minutes per class period" onChange={(e) => setS({ period: +e.currentTarget.value || 50 })} />min</label>
@@ -179,7 +179,7 @@ function ClaudeSettings({ st }) {
       <div style={{ padding: '14px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <label class="label" for="curl">Your Claude server</label>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input id="curl" class="input" type="url" placeholder="https://greenbound-claude.you.workers.dev" defaultValue={st.claudeUrl} onBlur={(e) => setS({ claudeUrl: e.currentTarget.value.trim() })} />
+          <input id="curl" class="input" type="url" placeholder="Worker link…" defaultValue={st.claudeUrl} onBlur={(e) => setS({ claudeUrl: e.currentTarget.value.trim() })} />
           <button class="btn ghost" disabled={!st.claudeUrl} onClick={test}>Test</button>
         </div>
         <span class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{state || 'The server holds your API key so it never sits on this device. Setup steps are in server/claude-worker.js.'}</span>
@@ -224,7 +224,7 @@ function Search({ s, close }) {
       <div class="dialog" role="dialog" aria-label="Search" style={{ width: 600 }} onKeyDown={(e) => e.key === 'Escape' && close()}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 12px 12px 20px', borderBottom: results.length || q ? '1px solid var(--rule)' : 'none' }}>
           <Icon d="search" size={18} />
-          <input ref={ref} value={q} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) { results[0][3](); close(); } }} placeholder="Search notes, photos, boards, lessons, or #tags" aria-label="Search" style={{ flex: 1, border: 'none', background: 'transparent', outline: 'none', fontSize: 18, height: 44 }} />
+          <input ref={ref} value={q} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) { results[0][3](); close(); } }} placeholder="Search…" aria-label="Search" style={{ flex: 1, border: 'none', background: 'transparent', outline: 'none', fontSize: 18, height: 44 }} />
           <button class="ib sm" style={{ background: 'var(--card)' }} aria-label="Close search" onClick={close}><Icon d="x" size={14} /></button>
         </div>
         <div style={{ overflow: 'auto', maxHeight: 440 }}>
@@ -285,7 +285,7 @@ function Share({ s, unit, close }) {
           <button class="btn ghost sm" onClick={() => fileRef.current.click()}>Choose file</button>
         </div>
       </div>
-      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Share one note from its More menu.</p>
+      
     </Dialog>
   );
 }
@@ -327,7 +327,7 @@ function Standards({ s, unit, modal, close }) {
       </div>
       <div class="std-search">
         <Icon d="search" size={18} />
-        <input type="search" placeholder="Search a topic, like cells or energy" aria-label="Search standards" value={q} onInput={(e) => setQ(e.currentTarget.value)} autocapitalize="off" autocorrect="off" spellcheck={false} />
+        <input type="search" placeholder="Topic…" aria-label="Search standards" value={q} onInput={(e) => setQ(e.currentTarget.value)} autocapitalize="off" autocorrect="off" spellcheck={false} />
         {q && <button class="ib sm" aria-label="Clear search" onClick={() => setQ('')}><Icon d="x" size={16} /></button>}
       </div>
       {graded && <div class="chips" role="group" aria-label="Filters">
@@ -397,7 +397,7 @@ function Units({ s, unit, close }) {
     // Days off from imported school calendars apply to new units too.
     nu.noSchool = [...new Set((s.calendars || []).flatMap((c) => c.offDays || []))];
     update((x) => { x.units.push(nu); x.ui.unitId = nu.id; x.ui.view = 'map'; x.ui.sel = null; }, { undoable: true });
-    close(); toast('Unit ready. Start on the board or in the plan.', { label: 'Undo', run: undo });
+    close(); toast('Unit ready', { label: 'Undo', run: undo });
   };
   const dup = (u) => { const c = structuredClone(u); c.id = uid(); c.title = u.title + ' copy'; update((x) => { x.units.push(c); x.ui.unitId = c.id; }, { undoable: true }); toast('Unit duplicated', { label: 'Undo', run: undo }); };
   const del = (u) => { update((x) => { trash(x, 'unit', x.units.find((y) => y.id === u.id)); x.units = x.units.filter((y) => y.id !== u.id); x.ui.unitId = x.units[0]?.id || null; }, { undoable: true }); toast('Unit moved to Recently deleted', { label: 'Undo', run: undo }); };
@@ -407,7 +407,7 @@ function Units({ s, unit, close }) {
         {s.units.map((u) => (
           <div class="rowline" key={u.id}>
             <button class="grow" style={{ border: 'none', background: 'transparent', textAlign: 'left', padding: '8px 0' }} onClick={() => { ui({ unitId: u.id, ...(['home', 'notes'].includes(s.ui.view) ? { view: 'map' } : {}) }); close(); }}>
-              <span style={{ fontWeight: 600 }}>{u.num}, {u.title}</span><span class="note">{u.course}{u.id === unit?.id ? ', open now' : ''}</span>
+              <span style={{ fontWeight: 600 }}>{u.num}, {u.title}</span><span class="note">{u.course}</span>
             </button>
             <button class="ib sm" aria-label={'Duplicate ' + u.title} onClick={() => dup(u)}><Icon d="duplicate" size={16} /></button>
             <button class="ib sm" aria-label={'Delete ' + u.title} onClick={() => del(u)}><Icon d="trash" size={16} /></button>
@@ -417,11 +417,11 @@ function Units({ s, unit, close }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span class="label">Start a new unit</span>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <input class="input" placeholder="Course, like Biochemistry 9" aria-label="Course" value={course} onInput={(e) => setCourse(e.currentTarget.value)} />
-          <input class="input" placeholder="Unit title" aria-label="Unit title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
+          <input class="input" placeholder="Class…" aria-label="Course" value={course} onInput={(e) => setCourse(e.currentTarget.value)} />
+          <input class="input" placeholder="Unit title…" aria-label="Unit title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          {UNIT_TEMPLATES.map(([k, n, d]) => <button key={k} class="tpl" onClick={() => make(k)}><span style={{ fontWeight: 600 }}>{n}</span><span class="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>{d}</span></button>)}
+          {UNIT_TEMPLATES.map(([k, n, d]) => <button key={k} class="tpl" onClick={() => make(k)}><span style={{ fontWeight: 600 }}>{n}</span></button>)}
         </div>
       </div>
     </Dialog>
