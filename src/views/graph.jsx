@@ -155,7 +155,9 @@ export function GraphMap({ s }) {
     const to = { x: size[0] / 2 - ((x0 + x1) / 2) * k, y: size[1] / 2 - ((y0 + y1) / 2) * k, k };
     anim && camR.current ? glide(to) : setCam(to);
   };
+  const touched = useRef(false); // once you move the map yourself, it stays where you put it
   useEffect(() => { if (size[0] > 10) fit(!!camR.current); }, [size[0] > 10, sig]);
+  useEffect(() => { if (size[0] > 10 && camR.current && !touched.current) fit(false); }, [Math.round(size[0] / 8), Math.round(size[1] / 8)]);
   useEffect(() => { if (sel && !g.nodes.some((n) => n.id === sel)) setSel(null); }, [sig]);
 
   // Smooth camera moves for fit, focus and double-tap zoom.
@@ -182,7 +184,7 @@ export function GraphMap({ s }) {
     box.current.setPointerCapture(e.pointerId);
     ptrs.current.set(e.pointerId, local(e));
     const node = e.target.closest('[data-node]')?.dataset.node || null;
-    if (ptrs.current.size === 2) { const [a, b] = [...ptrs.current.values()]; gest.current = { pinch: true, d0: Math.hypot(a[0] - b[0], a[1] - b[1]), c0: camR.current, m0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; return; }
+    if (ptrs.current.size === 2) { touched.current = true; const [a, b] = [...ptrs.current.values()]; gest.current = { pinch: true, d0: Math.hypot(a[0] - b[0], a[1] - b[1]), c0: camR.current, m0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; return; }
     gest.current = { start: local(e), c0: camR.current, node, moved: false };
   };
   const onMove = (e) => {
@@ -196,7 +198,7 @@ export function GraphMap({ s }) {
     }
     const p = local(e), dx = p[0] - G.start[0], dy = p[1] - G.start[1];
     if (!G.moved && Math.hypot(dx, dy) < 6) return;
-    G.moved = true; cancelAnimationFrame(raf.current);
+    G.moved = true; touched.current = true; cancelAnimationFrame(raf.current);
     setCam({ ...G.c0, x: G.c0.x + dx, y: G.c0.y + dy });
   };
   const onUp = (e) => {
@@ -211,7 +213,7 @@ export function GraphMap({ s }) {
     setSel(null);
   };
   const onWheel = (e) => {
-    e.preventDefault(); cancelAnimationFrame(raf.current);
+    e.preventDefault(); cancelAnimationFrame(raf.current); touched.current = true;
     const p = local(e), c = camR.current; if (!c) return;
     if (e.ctrlKey || e.metaKey) setCam(zoomAt(p[0], p[1], c.k * Math.exp(-e.deltaY * 0.01)), true);
     else setCam({ ...c, x: c.x - e.deltaX, y: c.y - e.deltaY });
@@ -225,7 +227,7 @@ export function GraphMap({ s }) {
     const sx = c.x + n.x * c.k, sy = c.y + n.y * c.k, m = 80;
     if (sx < m || sy < m || sx > size[0] - m || sy > size[1] - 140) glide({ ...c, x: size[0] / 2 - n.x * c.k, y: size[1] / 2 - n.y * c.k });
   };
-  const pick = (n) => { setSel(n.id); reveal(n); };
+  const pick = (n) => { touched.current = true; setSel(n.id); reveal(n); };
   const onKey = (e) => {
     const dirs = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
     const c = camR.current;

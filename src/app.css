@@ -716,3 +716,13 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .slider:focus-visible .sl-thumb { box-shadow: 0 0 0 3px var(--tint), 0 2px 6px rgb(0 0 0 / .28); }
 .slider .sl-out { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; }
 .slider-row .slider { flex: 1; }
+
+/* ---------- Phone header: title truly centered, solid edges so Safari tints its bars to match ---------- */
+.sz-compact .header.compact { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: var(--chrome); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.header.compact .hd-side { display: flex; align-items: center; gap: 2px; }
+.header.compact .hd-side.end { justify-content: flex-end; }
+.header.compact .hd-title { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+/* Phone: widgets are as tall as what they hold, so an empty Today doesn't leave a hole. */
+.sz-compact .home2 .wgrid { grid-auto-rows: minmax(148px, auto); }
+.sz-compact .home2 .wgrid > .w-L { grid-row: span 1; }
+.sz-compact .home2 .wgrid > .w-L .w-starts { margin-top: 12px; }

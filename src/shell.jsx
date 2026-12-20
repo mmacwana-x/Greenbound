@@ -149,15 +149,19 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
     ];
     return (
       <header class="header compact">
-        <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>
-        <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
+        <span class="hd-side">
+          {view !== 'home' && <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>}
+          <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
+        </span>
         <span class="hd-title">{name}</span>
+        <span class="hd-side end">
         <button class="ib" aria-label="Search everything" onClick={() => setModal({ kind: 'search' })}><Icon d="search" /></button>
         {st.claudeOn && <button class="ib" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={toggleClaude}><Icon d="sparkle" /></button>}
         <div style={{ position: 'relative' }}>
           <button class="ib" aria-label="More" aria-haspopup="menu" aria-expanded={String(menu === 'more')} onClick={() => setMenu(menu === 'more' ? null : 'more')}><Icon d="more" /></button>
           {menu === 'more' && <Menu label="More" onClose={() => setMenu(null)} style={{ top: 48, right: 0 }} items={more} />}
         </div>
+        </span>
       </header>
     );
   }
