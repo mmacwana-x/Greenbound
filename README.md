@@ -25,6 +25,12 @@ Close to launch. One rule throughout: only what you're using is on screen.
 
 ## Beta 5.1
 
+**5.1.1**
+- Every page sits in the glass page bar, so Board is always one tap from Plan. On iPhone the bar scrolls: swipe it to bring the rest into view. The More button and the menu's Pages list are gone.
+- NGSS tags are quiet gray chips with a colored dot for practice, idea or concept.
+- iPhone: lesson agenda steps get a full-width line; the pacing week fits the screen with its settings tidied above it.
+- Review on Today says "No cards" instead of a tip.
+
 - **Account on Today.** A small account button with a sync check sits in the top left of Today, with its own menu: sync now, account and sync, version history. It balances the main menu on the right.
 - **Plan first.** A unit opens on Plan, with Lessons beside it.
 - **Quieter Plan page.** The text formatting bar stays hidden until you type in a text box, then slides in.

@@ -5,7 +5,7 @@ import { Icon } from './ui.jsx';
 
 const reduced = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function LiquidTabs({ items, current, onPick, label, stacked = false, labels = 'selected', size = 18 }) {
+export function LiquidTabs({ items, current, onPick, label, stacked = false, labels = 'selected', size = 18, scroll = false }) {
   const bar = useRef(), lensEl = useRef(), downAt = useRef(null), last = useRef(current);
   const [lens, setLens] = useState(null);
   const [drag, setDrag] = useState(null); // lens left while dragging
@@ -16,6 +16,8 @@ export function LiquidTabs({ items, current, onPick, label, stacked = false, lab
     setLens(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
   };
   useLayoutEffect(place, [current, items.map((i) => i[0]).join()]);
+  // A scrolling bar brings the current page into view; swipe it to see the rest.
+  useEffect(() => { if (scroll) bar.current?.querySelector(`[data-id="${CSS.escape(current || '')}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }, [current]);
   useEffect(() => { const ro = new ResizeObserver(place); ro.observe(bar.current); return () => ro.disconnect(); }, [current]);
   // The stretch: the lens squashes as it travels, like a drop of liquid.
   useEffect(() => {
@@ -27,7 +29,7 @@ export function LiquidTabs({ items, current, onPick, label, stacked = false, lab
 
   const tabs = () => [...bar.current.querySelectorAll('[data-id]')];
   const down = (e) => {
-    if (e.button > 0) return;
+    if (e.button > 0 || scroll) return;
     downAt.current = { x: e.clientX, id: e.pointerId, moved: false };
     setPressed(true);
   };
@@ -60,7 +62,7 @@ export function LiquidTabs({ items, current, onPick, label, stacked = false, lab
   };
 
   return (
-    <div ref={bar} class={'liquid' + (stacked ? ' stacked' : '') + (pressed ? ' pressed' : '') + (drag != null ? ' dragging' : '')} role="tablist" aria-label={label}
+    <div ref={bar} class={'liquid' + (stacked ? ' stacked' : '') + (scroll ? ' scroll' : '') + (pressed ? ' pressed' : '') + (drag != null ? ' dragging' : '')} role="tablist" aria-label={label}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={key}>
       {lens && <span ref={lensEl} class="liquid-lens" aria-hidden="true" style={{ left: (drag ?? lens.x) + 'px', width: lens.w + 'px' }} />}
       {items.map(([id, name, d, extra]) => {

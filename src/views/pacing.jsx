@@ -17,7 +17,7 @@ export function PacingView({ s, unit, setModal }) {
   return (
     <div class="scroll">
       <div class="page" style={{ zoom: 'var(--zoom)', maxWidth: 1000, gap: 24 }}>
-        <header style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+        <header class="pace-head" style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <h1 class="h1">{monthName(first)} {first.getFullYear()}</h1>
             <span class="muted" style={{ fontSize: 13 }}>{unit.course}, unit {unit.num}</span>

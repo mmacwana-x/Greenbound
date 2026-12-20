@@ -163,7 +163,7 @@ function WReview({ s, setModal, edit }) {
     <button class="w-body w-review" disabled={edit} aria-label={due ? `${due} cards to review. Start` : 'Review cards'} onClick={() => setModal({ kind: 'review' })}>
       <span class="w-icon"><Icon d="cards" size={18} /></span>
       <span class="w-big serif">{due}</span>
-      <span class="w-sub">{due ? 'to review' : total ? 'All reviewed' : 'Lasso writing to make cards'}</span>
+      <span class="w-sub">{due ? 'to review' : total ? 'All reviewed' : 'No cards'}</span>
     </button>
   );
 }

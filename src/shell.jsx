@@ -34,8 +34,6 @@ import { providerName, syncNow } from './sync.js';
 
 const VIEWS = [['home', 'Today', 'cal'], ['library', 'Library', 'library'], ['notes', 'Notes', 'notebook'], ['map', 'Board', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
 const UNIT_VIEWS = ['map', 'doc', 'lesson', 'cal', 'slides'];
-// The page bar shows these three; the rest live in the menu, and show in the bar only while open.
-const MAIN = ['home', 'library', 'doc'];
 const FONTS = { inter: "Inter, -apple-system, 'SF Pro Text', system-ui, sans-serif", atkinson: "'Atkinson Hyperlegible', -apple-system, sans-serif", serif: "ui-serif, 'New York', 'Iowan Old Style', Georgia, serif", mono: "'JetBrains Mono', ui-monospace, monospace" };
 export { FONTS };
 
@@ -166,7 +164,6 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
       [sync.account ? 'Account and sync' : 'Sign in to sync', 'account', () => setModal({ kind: 'settings', tab: 'account' })],
       [saveStatus.error ? 'Couldn’t save: details' : 'Version history', saveStatus.error ? 'cloudOff' : 'history', () => setModal({ kind: 'history' })]
     ] },
-    { id: 'pages', name: 'Pages', icon: 'pages', items: VIEWS.filter(([id]) => !MAIN.includes(id)).map(([id, name, d]) => [name, d, () => ui({ view: id })]) },
     { id: 'today', name: 'Show on Today', icon: 'cal', items: Object.entries(WIDGETS).map(([id, w]) => {
       const lay = (st.homeV === 5 && st.home) || DEFAULT_HOME;
       const on = lay.some(([i]) => i === id);
@@ -197,7 +194,7 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
     ['Settings (⌘,)', 'settings', () => setModal({ kind: 'settings' })]
   ];
   if (size === 'compact') {
-    sections[3].items.push(['Present', 'play', () => setPresent({ kind: 'board' }), { disabled: !unit }]);
+    sections.find((x) => x.id === 'send').items.push(['Present', 'play', () => setPresent({ kind: 'board' }), { disabled: !unit }]);
     if (inspOk) quick.splice(1, 0, ['Details panel', 'inspector', () => ui({ insp: !s.ui.insp })]);
     return (
       <header class="header compact">
@@ -212,7 +209,7 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
   return (
     <header class="header" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
       {view === 'home' ? account : <button class="ib glass-cap" aria-label={lefty ? 'Details panel' : railLabel} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} onClick={leftToggle}><Icon d="sidebar" /></button>}
-      <LiquidTabs label="Pages" items={VIEWS.map(([id, name, d], i) => [id, name, d, { title: `${name} (⌘${i + 1})` }]).filter(([id]) => MAIN.includes(id) || id === page)} current={page} onPick={(id) => { ui({ view: id }); setPop(null); }} />
+      <LiquidTabs label="Pages" items={VIEWS.map(([id, name, d], i) => [id, name, d, { title: `${name} (⌘${i + 1})` }])} current={page} onPick={(id) => { ui({ view: id }); setPop(null); }} />
       <span style={{ flex: 1 }} />
       <FnMenu label="Menu" sections={menuSections} quick={quick} badge={bad ? 'bad' : null} align={lefty ? 'left' : 'right'} />
       <button class="present" aria-label={unit ? 'Present the question board' : 'Start a unit to present'} disabled={!unit} style={{ opacity: unit ? 1 : 0.35 }} onClick={() => setPresent({ kind: 'board' })}><Icon d="play" size={18} fill /></button>
@@ -221,21 +218,12 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
   );
 }
 
-// Phones get a tab bar, like iPhone apps: the four most used views, and More for the rest.
+// Phones get a tab bar: every page in one glass pill; swipe it to bring the rest into view.
 function TabBar({ view }) {
-  const [more, setMore] = useState(false);
-  const main = MAIN;
-  const rest = VIEWS.filter((v) => !main.includes(v[0]));
   const page = view === 'book' || view === 'wb' ? 'library' : view;
-  const extra = rest.find((v) => v[0] === page);
-  const items = [...VIEWS.filter((v) => main.includes(v[0])), ...(extra ? [extra] : [])];
   return (
     <nav class="tabbar" aria-label="Pages">
-      <LiquidTabs label="Pages" stacked labels="all" size={22} items={items} current={page} onPick={(id) => ui({ view: id })} />
-      <div class="tab-more">
-        <button aria-haspopup="menu" aria-expanded={String(more)} aria-label="More pages" onClick={() => setMore(!more)}><Icon d="more" size={22} /><span>More</span></button>
-        {more && <Menu label="More pages" onClose={() => setMore(false)} style={{ bottom: 64, right: 4, top: 'auto' }} items={rest.map(([id, name, d]) => [name, d, () => ui({ view: id }), { checked: view === id }])} />}
-      </div>
+      <LiquidTabs label="Pages" stacked scroll labels="all" size={22} items={VIEWS} current={page} onPick={(id) => ui({ view: id })} />
     </nav>
   );
 }

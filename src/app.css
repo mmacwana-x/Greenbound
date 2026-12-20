@@ -356,7 +356,6 @@ h1, h2, h3, p { margin: 0; }
 .sz-compact .rg { grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; }
 .sz-compact .rg-tight { grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; }
 .sz-mid .rg[style*='repeat(3'] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-.sz-compact .week-grid { grid-template-columns: repeat(5, minmax(108px, 1fr)) !important; overflow-x: auto; padding-bottom: 6px; }
 .sz-compact { --pad-x: 18px; --pad-y: 24px; }
 
 /* Board: the tool bar scrolls sideways on phones; pinch replaces the zoom buttons */
@@ -1007,7 +1006,6 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .cover-pick button[aria-checked='true'] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--text); }
 .cover-pick button:active { transform: scale(.9); }
 .fn-panel { background: color-mix(in srgb, var(--panel) 90%, transparent); }
-.tabbar .tab-more > button { width: 62px; height: 62px; border-radius: 50%; flex: none; }
 .header:has(.fn-panel) { z-index: 50; }
 .fn-panel { background: color-mix(in srgb, var(--panel) 97%, transparent); }
 .fn-panel { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--panel); }
@@ -1048,7 +1046,10 @@ body { font-size: 15px; letter-spacing: 0; }
 .present { width: 48px; height: 48px; background: var(--glass-bg); color: var(--text); box-shadow: inset 0 1px 0 var(--glass-edge), 0 0 0 .5px color-mix(in srgb, var(--text) 10%, transparent); }
 /* Tags: radius-sm, caption type, ink on fill, always labelled */
 .tag-ngss { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 16px; font-weight: 500; color: #161616; white-space: nowrap; }
-.tag-ngss.sep { background: #4EABD1; } .tag-ngss.dci { background: #E5841B; } .tag-ngss.ccc { background: #00A693; } .tag-ngss.std { background: var(--hover); color: var(--text); }
+/* NGSS dimensions keep their colors as a small dot; the chip itself stays quiet */
+.tag-ngss { background: var(--hover); color: var(--text); gap: 6px; }
+.tag-ngss.sep::before, .tag-ngss.dci::before, .tag-ngss.ccc::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.tag-ngss.sep::before { background: #4EABD1; } .tag-ngss.dci::before { background: #E5841B; } .tag-ngss.ccc::before { background: #00A693; }
 /* Sidebar logo */
 .brand-lockup { display: flex; align-items: center; gap: 10px; padding: 16px 20px 4px; color: #F4F1E8; font-weight: 600; font-size: 17px; letter-spacing: -0.025em; }
 .brand-lockup img { width: 26px; height: 26px; }
@@ -1164,9 +1165,9 @@ a.btn { text-decoration: none; }
 .days-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; }
 .days-row input { width: 64px; height: 36px; border: 1px solid var(--rule); border-radius: 10px; background: transparent; color: var(--text); padding: 0 8px; font-size: 15px; }
 .agenda.compact .h2 { font-size: 15px; }
-.agenda.compact .rowline { flex-wrap: wrap; row-gap: 2px; }
-.agenda.compact .rowline > :nth-child(3) { flex: 1 1 100% !important; order: 5; }
-.agenda.compact .rowline input[type=number] { font-size: 17px !important; width: 44px !important; }
+.agenda.compact .rowline, .sz-compact .agenda .rowline { flex-wrap: wrap; row-gap: 2px; }
+.agenda.compact .rowline > :nth-child(3), .sz-compact .agenda .rowline > :nth-child(3) { flex: 1 1 100% !important; order: 5; }
+.agenda.compact .rowline input[type=number], .sz-compact .agenda .rowline input[type=number] { font-size: 17px !important; width: 44px !important; }
 .lesson-adds { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .lesson-adds .btn { height: 44px; display: inline-flex; align-items: center; gap: 8px; }
 .sz-compact .unit-head { margin: 0; flex-wrap: wrap; }
@@ -1197,3 +1198,16 @@ textarea.field, .typed { border-radius: 12px; padding: 8px 12px; }
 .acct { position: relative; }
 .acct-dot { position: absolute; right: 6px; bottom: 6px; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--muted); box-shadow: 0 0 0 2px var(--chrome); }
 .acct-dot.ok { background: var(--tint); } .acct-dot.bad { background: var(--error); }
+
+/* 5.1.1: a scrolling glass bar; the edges fade where more pages wait */
+.liquid.scroll { overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+.liquid.scroll::-webkit-scrollbar { display: none; }
+.tabbar .liquid.scroll .lq { flex: 0 0 auto; min-width: 78px; }
+
+.week-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+.sz-compact .week-grid { gap: 4px !important; }
+.sz-compact .week-grid > button { padding: 8px 6px !important; min-height: 88px !important; font-size: 11px; overflow-wrap: anywhere; }
+.sz-compact .week-grid > button > span:first-child { font-size: 18px !important; }
+.sz-compact .pace-head { gap: 10px 12px !important; }
+.sz-compact .pace-head > div:first-child { flex-basis: 100% !important; }
+.sz-compact .pace-head .h1 { font-size: 28px; }
