@@ -44,7 +44,7 @@ export function App() {
   const [pop, setPop] = useState(null);
   const [modal, setModal] = useState(null);
   const [present, setPresent] = useState(null);
-  const [boot, setBoot] = useState('show'); // show → leaving → done
+  const [boot, setBoot] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'done' : 'show'); // show → leaving → done
   const size = useSize();
   // Sidebars sit beside the page on wide screens and slide over it on narrower ones.
   useEffect(() => { ui(size === 'wide' ? { rail: true } : { rail: false, insp: false }); }, [size]);
@@ -56,7 +56,7 @@ export function App() {
     return () => { m.removeEventListener('change', f); r.removeEventListener('change', g); };
   }, []);
   // A short start-up screen, then Home. With Reduce Motion it simply fades.
-  useEffect(() => { const a = setTimeout(() => setBoot('leaving'), 900), b = setTimeout(() => setBoot('done'), 1300); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
+  useEffect(() => { const a = setTimeout(() => setBoot((v) => v === 'done' ? v : 'leaving'), 550), b = setTimeout(() => setBoot('done'), 900); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
   useEffect(() => {
     const k = (e) => {
       const mod = e.metaKey || e.ctrlKey, typing = e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName);

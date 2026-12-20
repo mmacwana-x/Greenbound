@@ -113,7 +113,7 @@ function WNext({ s, edit, setModal, setPresent }) {
   const { items, next } = todayData(s);
   const now = items.find((x) => x.u);
   const pick = now ? { u: now.u, slot: now.slot, when: 'Today' } : next ? { u: next.u, slot: next.d.slot, when: dayLabel(next.date) } : null;
-  if (!pick) return <div class="w-empty center"><span>No lessons scheduled</span><button class="linkish" disabled={edit} onClick={() => setModal({ kind: 'units' })}>Start a unit</button></div>;
+  if (!pick) return <div class="w-empty center"><span>No lessons scheduled</span><button class="btn" disabled={edit} onClick={() => setModal({ kind: 'units' })}>Start a unit</button></div>;
   const { u, slot } = pick;
   const open = () => ui({ unitId: u.id, view: slot.pt ? 'cal' : 'lesson', sel: slot.code });
   return (
@@ -169,7 +169,7 @@ function WReview({ s, setModal, edit }) {
 }
 function WProgress({ s, setModal, edit }) {
   const u = s.units.find((x) => x.id === s.ui.unitId) || s.units[0];
-  if (!u) return <div class="w-empty center"><span>No units yet</span><button class="linkish" disabled={edit} onClick={() => setModal({ kind: 'units' })}>Start a unit</button></div>;
+  if (!u) return <div class="w-empty center"><span>No units yet</span><button class="btn" disabled={edit} onClick={() => setModal({ kind: 'units' })}>Start a unit</button></div>;
   const now = new Date(); now.setHours(0, 0, 0, 0);
   const days = schedule(u).days.filter((d) => d.slot);
   const lessons = days.filter((d) => !d.slot.pt), done = lessons.filter((d) => d.date < now).length;

@@ -42,7 +42,7 @@ export function PacingView({ s, unit, setModal }) {
                 {(events.get(d.iso) || []).slice(0, 2).map((e, i) => <span key={i} class="ev" style={{ '--c': e.color }}>{e.title}</span>)}
                 <span style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {d.off ? <span class="muted" style={{ fontSize: 13 }}>No school</span> : sl ? <>
-                    <span class="mono" style={{ fontSize: 11, opacity: .7 }}>{pt ? 'PT' : sl.code}</span>
+                    {pt && <span style={{ fontSize: 11, opacity: .7 }}>Task</span>}
                     <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.3 }}>{sl.title}{sl.of > 1 ? `, day ${sl.part}` : ''}</span>
                   </> : <span class="muted" style={{ fontSize: 13 }}>Open</span>}
                 </span>

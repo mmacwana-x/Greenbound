@@ -220,7 +220,7 @@ h1, h2, h3, p { margin: 0; }
 .note-card { display: flex; flex-direction: column; gap: 4px; padding: 16px; min-height: 112px; border: none; border-radius: var(--r-lg); background: var(--card); text-align: left; transition: transform .2s var(--ease); }
 .note-card .clamp { font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .new-card { align-items: center; justify-content: center; color: var(--muted); background: transparent; border: 1.5px dashed var(--rule); }
-.linkish { border: none; background: transparent; padding: 0; color: var(--tint); font-size: 13px; font-weight: 600; text-align: left; }
+.linkish { border: none; background: transparent; padding: 0; min-height: 44px; display: inline-flex; align-items: center; color: var(--tint); font-size: 13px; font-weight: 600; text-align: left; }
 .note.linkish { color: var(--muted); font-weight: 400; }
 
 /* ---------- Notes ---------- */
@@ -525,7 +525,7 @@ button.agenda-row:active { background: var(--hover); }
 .widget .one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .widget .big { font-weight: 300; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .w-empty { flex: 1; display: flex; flex-direction: column; gap: 4px; justify-content: center; color: var(--muted); font-size: 15px; }
-.w-empty.center { align-items: flex-start; }
+.w-empty.center { align-items: center; text-align: center; gap: 14px; }
 /* Today */
 .w-today { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .w-today.M { flex-direction: row; align-items: stretch; gap: 16px; }

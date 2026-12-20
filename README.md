@@ -25,6 +25,13 @@ Close to launch. One rule throughout: only what you're using is on screen.
 
 ## Beta 5.1
 
+**5.1.2**
+- Checked with the taste-skill layout tool at five screen widths (1440, 1024, 768, 390, 320, plus larger text and reduced motion): no layout findings left.
+- Empty Today shows "No lessons scheduled" with a real Start a unit button in the middle of the card.
+- Text links have a full 44-point tap area.
+- The opening animation is shorter, and skipped with Reduce Motion.
+- Pacing days drop the lesson codes; task days say Task.
+
 **5.1.1**
 - Every page sits in the glass page bar, so Board is always one tap from Plan. On iPhone the bar scrolls: swipe it to bring the rest into view. The More button and the menu's Pages list are gone.
 - NGSS tags are quiet gray chips with a colored dot for practice, idea or concept.
