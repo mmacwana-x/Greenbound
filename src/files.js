@@ -66,7 +66,7 @@ export async function recognize(id) {
 // Remove attachments nothing points to anymore (after emptying the trash).
 export async function collectGarbage() {
   const s = getState();
-  const used = new Set(JSON.stringify([s.notes, s.units, s.trash, s.templates]).match(/f-[a-z0-9]{6,10}/g) || []);
+  const used = new Set(JSON.stringify([s.notes, s.units, s.trash, s.templates, s.books, s.boards, s.cards, s.elements]).match(/f-[a-z0-9]{6,10}/g) || []);
   const db = await idb();
   const keys = await new Promise((res) => { const q = db.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => res(q.result); });
   for (const k of keys) if (!used.has(k)) { await dbDel('files', k); urls.delete(k); }

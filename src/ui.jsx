@@ -4,10 +4,10 @@ import { IC } from './icons.js';
 import { hydrate, openFile } from './files.js';
 import { onHide } from './store.js';
 
-export function Icon({ d, size = 20, fill = false }) {
+export function Icon({ d, size = 20, fill = false, class: cls }) {
   const sw = size >= 18 ? 1.75 : 2;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} stroke-width={sw} stroke-linecap="round" stroke-linejoin="round">
+    <svg class={cls} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} stroke-width={sw} stroke-linecap="round" stroke-linejoin="round">
       <path d={IC[d] || d} />
     </svg>
   );

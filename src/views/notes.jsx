@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { update, ui, undo, trash, restoreFromTrash, purgeTrash, settings as setS, getState } from '../store.js';
+import { cardsFromNote } from '../study.jsx';
+import { mapNote } from '../claude.js';
+import { newBoard } from '../model.js';
 import { Icon, Editable, Field, toast, Menu, Dialog, links, useSize, useHold, openContext, SwipeRow } from '../ui.jsx';
 import { NOTE_TEMPLATES, newNote, plain, tagsOf, uid } from '../model.js';
 import { FormatBar } from './format.jsx';
@@ -57,6 +60,7 @@ export function togglePin(id) {
 export const noteMenu = (n, open) => [
   ...(open ? [['Open', 'compose', open], null] : []),
   [n.pinned ? 'Unpin' : 'Pin', 'pin', () => togglePin(n.id)],
+  ...(n.locked ? [] : [['Make review cards', 'cards', () => cardsFromNoteAction(n)], ['Map this note', 'canvas', () => mapNoteAction(n)]]),
   null,
   ['Delete', 'trash', () => deleteNote(n.id), { destructive: true }]
 ];
@@ -297,4 +301,28 @@ function TrashView({ s }) {
       </div>
     </div>
   );
+}
+
+// Lines written as "term :: meaning" or Q:/A: pairs become review cards.
+export function cardsFromNoteAction(n) {
+  const cards = cardsFromNote(n);
+  if (!cards.length) { toast('Write lines like “enzyme :: a protein that speeds up a reaction” to make cards.'); return; }
+  update((x) => { x.cards.push(...cards); }, { undoable: true });
+  toast(`${cards.length} review card${cards.length > 1 ? 's' : ''} made`, { label: 'Undo', run: undo });
+}
+// Claude reads this one note and lays it out as a concept map on a new whiteboard.
+export async function mapNoteAction(n) {
+  const st = getState().settings;
+  if (!st.claudeOn || !st.claudeUrl) { toast('Mapping a note uses Claude. Set it up in Settings › Claude.'); return; }
+  toast('Mapping your note…', null, 8000);
+  try {
+    const m = await mapNote(st.claudeUrl, n.title || 'Untitled', plain(n.html).slice(0, 6000));
+    const b = newBoard(n.title ? n.title + ' map' : 'Note map');
+    const kids = (id) => m.nodes.filter((x) => (x.parent || 'center') === id);
+    const place = (id, x, y, a0, a1, depth) => { const ch = kids(id); ch.forEach((c, i) => { const a = a0 + ((a1 - a0) * (i + 0.5)) / ch.length; const r = 260 * depth; const cx = Math.round(Math.cos(a) * r), cy = Math.round(Math.sin(a) * r * 0.75); b.items.push({ id: c.id, code: c.id, stage: 0, x: cx - 90, y: cy - 24, w: 180, title: c.label, std: '', sep: '', dci: '', ccc: '', align: '', note: '' }); b.links.push([id, c.id]); place(c.id, cx, cy, a - (a1 - a0) / ch.length / 2, a + (a1 - a0) / ch.length / 2, depth + 1); }); };
+    b.items.push({ id: 'center', code: 'center', stage: 0, x: -110, y: -28, w: 220, title: m.center, std: '', sep: '', dci: '', ccc: '', align: '', note: '' });
+    place('center', 0, 0, 0, Math.PI * 2, 1);
+    update((x) => { x.boards.unshift(b); x.ui.view = 'wb'; x.ui.boardId = b.id; x.ui.tool = 'select'; }, { undoable: true });
+    toast('Mapped. Move the cards to make it yours.');
+  } catch { toast('Couldn’t map this note. Check Settings › Claude.'); }
 }

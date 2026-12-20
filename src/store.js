@@ -30,7 +30,7 @@ export async function dbDel(store, key) {
 }
 
 // Everything that undo, versions and backups cover. UI and settings are not undoable.
-export const DATA = ['units', 'notes', 'notebooks', 'trash', 'templates', 'calendars'];
+export const DATA = ['units', 'notes', 'notebooks', 'trash', 'templates', 'calendars', 'books', 'boards', 'folders', 'cards', 'elements'];
 const pick = (s) => Object.fromEntries(DATA.map((k) => [k, s[k]]));
 
 let state = null;
@@ -41,6 +41,14 @@ let saveTimer = null, lastVersionAt = 0;
 export const saveStatus = { saving: false, at: null, error: null };
 
 function emit() { subs.forEach((f) => f(state)); }
+export const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
+// Sync brings in another device's changes: not an undo step, but the old content is kept as a version.
+export function applySynced(data, settings) {
+  versions = [{ at: Date.now(), data: JSON.parse(JSON.stringify(pick(state))) }, ...versions].slice(0, 20);
+  dbPut('kv', 'versions', versions).catch(() => {});
+  state = migrate({ ...state, ...data, settings: { ...state.settings, ...settings } });
+  emit(); scheduleSave();
+}
 
 let pending = false;
 // Save now instead of waiting: called when the app goes to the background or is about to close,
@@ -135,6 +143,8 @@ export function restoreFromTrash(tid) {
     if (t.kind === 'note') { if (!s.notebooks.some((n) => n.id === t.item.notebook)) t.item.notebook = s.notebooks[0].id; s.notes.unshift(t.item); }
     if (t.kind === 'unit') s.units.push(t.item);
     if (t.kind === 'notebook') { s.notebooks.push(t.item.book); s.notes.push(...t.item.notes); }
+    if (t.kind === 'book') s.books.unshift(t.item);
+    if (t.kind === 'board') s.boards.unshift(t.item);
   }, { undoable: true });
 }
 export function purgeTrash(tid) {

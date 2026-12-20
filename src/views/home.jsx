@@ -8,6 +8,7 @@ import { plain, uid } from '../model.js';
 import { schedule, short } from '../util.js';
 import { eventIndex, isoOf } from '../ical.js';
 import { makeNote, noteMenu } from './notes.jsx';
+import { dueCards } from '../study.jsx';
 import { GraphMap } from './graph.jsx';
 import { pickFile, attach, RecordSheet, DictateSheet, SketchSheet } from '../capture.jsx';
 import { askClaude } from '../claude.js';
@@ -64,9 +65,10 @@ export const WIDGETS = {
   todo: { name: 'To do', sizes: ['S', 'M'], icon: 'checklist', about: 'Open checklist items from your notes.' },
   notes: { name: 'Recent notes', sizes: ['M', 'L'], icon: 'notebook', about: 'Your latest and pinned notes.' },
   units: { name: 'Units', sizes: ['M'], icon: 'map', about: 'Open a unit, or start one.' },
-  upnext: { name: 'Up next', sizes: ['M', 'L'], icon: 'clock', about: 'Lessons and events, grouped by day.' }
+  upnext: { name: 'Up next', sizes: ['M', 'L'], icon: 'clock', about: 'Lessons and events, grouped by day.' },
+  review: { name: 'Review', sizes: ['S'], icon: 'cards', about: 'Review cards due today, from your notes and handwriting.' }
 };
-const DEFAULT_HOME = [['today', 'L'], ['week', 'M'], ['progress', 'S'], ['todo', 'S'], ['notes', 'M'], ['units', 'M']];
+const DEFAULT_HOME = [['today', 'L'], ['week', 'M'], ['review', 'S'], ['todo', 'S'], ['notes', 'M'], ['units', 'M']];
 const SIZE_NAME = { S: 'Small', M: 'Medium', L: 'Large' };
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -128,6 +130,16 @@ function WWeek({ s }) {
   );
 }
 
+function WReview({ s, setModal, edit }) {
+  const due = dueCards(s.cards).length, total = (s.cards || []).length;
+  return (
+    <button class="w-body w-review" disabled={edit} aria-label={due ? `${due} cards to review. Start` : 'Review cards'} onClick={() => setModal({ kind: 'review' })}>
+      <span class="w-icon"><Icon d="cards" size={18} /></span>
+      <span class="w-big serif">{due}</span>
+      <span class="w-sub">{due ? 'to review' : total ? 'All reviewed' : 'Lasso writing to make cards'}</span>
+    </button>
+  );
+}
 function WProgress({ s, setModal, edit }) {
   const u = s.units.find((x) => x.id === s.ui.unitId) || s.units[0];
   if (!u) return <div class="w-empty center"><span>No units yet</span><button class="linkish" disabled={edit} onClick={() => setModal({ kind: 'units' })}>Start a unit</button></div>;
@@ -199,7 +211,7 @@ function WUpnext({ s, size, setModal, edit }) {
   );
 }
 
-const RENDER = { today: WToday, week: WWeek, progress: WProgress, todo: WTodo, notes: WNotes, units: WUnits, upnext: WUpnext };
+const RENDER = { today: WToday, week: WWeek, progress: WProgress, review: WReview, todo: WTodo, notes: WNotes, units: WUnits, upnext: WUpnext };
 
 // Size glyphs: one square, two side by side, a two-by-two block.
 const SizeGlyph = ({ size }) => (

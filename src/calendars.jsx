@@ -4,6 +4,8 @@ import { update, undo } from './store.js';
 import { Icon, Dialog, toast } from './ui.jsx';
 import { uid } from './model.js';
 import { parseICS, looksOff, spanDates } from './ical.js';
+import { fetchFeed } from './canvas-lms.js';
+import { getState } from './store.js';
 
 const COLORS = ['var(--B)', 'var(--acc2)', 'var(--O)', 'var(--ink)'];
 const fmt = (iso) => new Date(iso + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -14,6 +16,13 @@ export function CalendarsSheet({ s, close }) {
   const [err, setErr] = useState('');
   const today = new Date().toISOString().slice(0, 10);
 
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fromLink = async () => {
+    setErr(''); setBusy(true);
+    try { const t = await fetchFeed(link, s.settings.claudeUrl); const { name, events } = parseICS(t, /instructure|canvas/i.test(link) ? 'Canvas' : 'Calendar'); if (!events.length) { setErr('That calendar has no events.'); return; } const off = new Set(events.map((e, i) => (e.allDay && looksOff(e.title) && e.date >= today ? i : -1)).filter((i) => i >= 0)); setDraft({ name, events, off, url: link.trim() }); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
   const read = async (f) => {
     setErr('');
     try {
@@ -26,7 +35,7 @@ export function CalendarsSheet({ s, close }) {
 
   const save = () => {
     const offDays = [...new Set([...draft.off].flatMap((i) => spanDates(draft.events[i])))];
-    const cal = { id: 'cal-' + uid(), name: draft.name, color: COLORS[s.calendars.length % COLORS.length], events: draft.events, offDays, added: new Date().toISOString() };
+    const cal = { id: 'cal-' + uid(), name: draft.name, color: COLORS[s.calendars.length % COLORS.length], events: draft.events, offDays, added: new Date().toISOString(), ...(draft.url ? { url: draft.url, fetched: Date.now() } : {}) };
     update((x) => {
       x.calendars.push(cal);
       for (const u of x.units) u.noSchool = [...new Set([...u.noSchool, ...offDays])];
@@ -56,19 +65,24 @@ export function CalendarsSheet({ s, close }) {
             {s.calendars.map((c) => (
               <div class="rowline" key={c.id}>
                 <span class="dot" style={{ background: c.color, margin: 0, flex: 'none' }} aria-hidden="true" />
-                <span class="grow"><span style={{ fontWeight: 600 }}>{c.name}</span><span class="note">{c.events.length} events{c.offDays?.length ? `, ${c.offDays.length} days off` : ''}</span></span>
+                <span class="grow"><span style={{ fontWeight: 600 }}>{c.name}</span><span class="note">{c.events.length} event{c.events.length === 1 ? "" : "s"}{c.offDays?.length ? `, ${c.offDays.length} days off` : ''}</span></span>
+                {c.url && <button class="ib" aria-label={`Refresh ${c.name}`} title="Refresh" onClick={() => refreshFeed(c).then(() => toast(`${c.name} is up to date`)).catch((e) => toast(e.message))}><Icon d="refresh" size={18} /></button>}
                 <button class="btn ghost sm" onClick={() => remove(c)}>Remove</button>
               </div>
             ))}
           </div>
         )}
-        <p class="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>Export an .ics file from Google Calendar, Outlook, Apple Calendar or your district’s site, then import it here.</p>
+        <p class="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>Paste a calendar link (Canvas: Calendar › Calendar Feed) to keep it up to date, or import an .ics file from Google, Outlook, Apple or your district.</p>
         {err && <p role="alert" style={{ fontSize: 14, color: 'var(--O)', fontWeight: 600 }}>{err}</p>}
-        <button class="btn" style={{ alignSelf: 'flex-start' }} onClick={() => file.current.click()}><Icon d="download" size={16} />Import calendar file</button>
+        <form class="feed-row" onSubmit={(e) => { e.preventDefault(); link.trim() && fromLink(); }}>
+          <input class="input" type="url" inputmode="url" placeholder="Calendar link, like your Canvas Calendar Feed" aria-label="Calendar link" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
+          <button class="ib tinted" type="submit" aria-label="Add calendar from link" disabled={!link.trim() || busy}><Icon d={busy ? 'sync' : 'arrowRight'} size={18} class={busy ? 'spin' : ''} /></button>
+        </form>
+        <button class="btn ghost" style={{ alignSelf: 'flex-start' }} onClick={() => file.current.click()}><Icon d="download" size={16} />Import a file instead</button>
         <input ref={file} type="file" accept=".ics,text/calendar" class="sr" onChange={(e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; f && read(f); }} />
       </>}
       {draft && <>
-        <p class="muted" style={{ fontSize: 14 }}>{draft.events.length} events, {fmt(draft.events[0].date)} to {fmt(draft.events[draft.events.length - 1].date)}</p>
+        <p class="muted" style={{ fontSize: 14 }}>{draft.events.length} event{draft.events.length === 1 ? "" : "s"}, {fmt(draft.events[0].date)} to {fmt(draft.events[draft.events.length - 1].date)}</p>
         {allDay.length > 0 && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <span class="label">Mark as no school</span>
@@ -89,4 +103,15 @@ export function CalendarsSheet({ s, close }) {
       </>}
     </Dialog>
   );
+}
+
+// A calendar added by link refreshes itself (when opened a day later) and keeps your no-school choices for days it already had.
+export async function refreshFeed(c) {
+  const t = await fetchFeed(c.url, getState().settings.claudeUrl);
+  const { events } = parseICS(t, c.name);
+  update((x) => { const y = x.calendars.find((z) => z.id === c.id); if (y) { y.events = events; y.fetched = Date.now(); } });
+}
+export function refreshFeeds() {
+  const day = 864e5;
+  for (const c of getState().calendars || []) if (c.url && Date.now() - (c.fetched || 0) > day) refreshFeed(c).catch(() => {});
 }

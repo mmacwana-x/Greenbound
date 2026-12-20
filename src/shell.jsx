@@ -8,14 +8,29 @@ import { schedule, short, lessonText, mailto, icsFor, gcalLink, download, lesson
 import { contextFor, SUGGEST, askClaude } from './claude.js';
 import { NotesView, NotesRail, makeNote } from './views/notes.jsx';
 import { BoardView } from './views/board.jsx';
+import { LibraryView } from './views/library.jsx';
+import { BookView } from './views/book.jsx';
+import { update as storeUpdate } from './store.js';
+// A whiteboard of its own, drawn by the same board as a unit's.
+function WhiteboardView(ctx) {
+  const b = ctx.s.boards?.find((x) => x.id === ctx.s.ui.boardId);
+  if (!b) return <div class="empty"><Icon d="canvas" size={28} /><span>This whiteboard isn’t here anymore.</span><button class="btn" onClick={() => ui({ view: 'library' })}>Open the Library</button></div>;
+  const upd = (fn, o) => storeUpdate((x) => { const y = x.boards.find((z) => z.id === b.id); if (y) { fn(y, x); y.updated = Date.now(); } }, o);
+  return <>
+    <BoardView {...ctx} unit={b} upd={upd} />
+    <div class="float glass wb-title" role="group" aria-label="Whiteboard"><button class="ib" aria-label="Back to the Library" onClick={() => ui({ view: 'library' })}><Icon d="chevLeft" size={20} /></button><span class="serif">{b.title}</span></div>
+  </>;
+}
 import { PlanView } from './views/plan.jsx';
 import { LessonView } from './views/lesson.jsx';
 import { PacingView } from './views/pacing.jsx';
 import { SlidesView, Presenter } from './views/slides.jsx';
 import { HomeView, Splash } from './views/home.jsx';
 import { Modals } from './modals.jsx';
+import { useSync } from './account.jsx';
+import { providerName } from './sync.js';
 
-const VIEWS = [['home', 'Home', 'home'], ['notes', 'Notes', 'notebook'], ['map', 'Board', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
+const VIEWS = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['notes', 'Notes', 'notebook'], ['map', 'Board', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
 const UNIT_VIEWS = ['map', 'doc', 'lesson', 'cal', 'slides'];
 const FONTS = { inter: "'Inter Tight', -apple-system, system-ui, sans-serif", atkinson: "'Atkinson Hyperlegible', -apple-system, sans-serif", serif: "ui-serif, 'New York', 'Iowan Old Style', Georgia, serif", mono: "'JetBrains Mono', ui-monospace, monospace" };
 export { FONTS };
@@ -46,7 +61,7 @@ export function App() {
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setModal({ kind: 'search' }); }
       if (mod && e.key === ',') { e.preventDefault(); setModal({ kind: 'settings' }); }
       if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); makeNote(); }
-      if (mod && /^[1-7]$/.test(e.key)) { e.preventDefault(); ui({ view: VIEWS[+e.key - 1][0] }); }
+      if (mod && /^[1-8]$/.test(e.key)) { e.preventDefault(); ui({ view: VIEWS[+e.key - 1][0] }); }
       if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     };
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
@@ -57,9 +72,10 @@ export function App() {
   useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.chrome); }, [t.chrome]);
   const unit = curUnit(s);
   const view = s.ui.view;
+  const own = view === 'library' || view === 'book' || view === 'wb'; // full-screen places with their own sidebars
   const reduce = st.motion || sysMotion;
   // Slide direction follows the tab order, like moving through pages.
-  const order = (v) => VIEWS.findIndex((x) => x[0] === v);
+  const order = (v) => VIEWS.findIndex((x) => x[0] === (v === 'book' || v === 'wb' ? 'library' : v));
   const dir = order(view) >= order(prevView.current) ? 1 : -1;
   useEffect(() => { prevView.current = view; }, [view]);
   const vars = { ...themeVars(t), '--ui-font': FONTS[st.uiFont] || FONTS.inter, '--doc-font': st.uiFont === 'atkinson' ? FONTS.atkinson : (FONTS[st.docFont] || FONTS.inter), '--zoom': [1, 1.12, 1.25, 1.4][st.scale || 0], '--dir': dir };
@@ -71,8 +87,8 @@ export function App() {
   }, [vars['--chrome']]);
   const ctx = { s, unit, t, P, dark, setModal, setPop, setPresent };
   const needsUnit = UNIT_VIEWS.includes(view) && !unit;
-  const showRail = s.ui.rail && view !== 'home' && !(UNIT_VIEWS.includes(view) && !unit);
-  const showInsp = s.ui.insp && view !== 'home' && (view === 'notes' ? st.claudeOn : !!unit);
+  const showRail = !own && s.ui.rail && view !== 'home' && !(UNIT_VIEWS.includes(view) && !unit);
+  const showInsp = !own && s.ui.insp && view !== 'home' && (view === 'notes' ? st.claudeOn : !!unit);
   const overlay = size !== 'wide' && (showRail || showInsp);
   // On narrower screens the sidebar slides away once you pick something in it.
   const pickKey = [view, s.ui.sel, s.ui.noteId, s.ui.notesFilter, s.ui.unitId].join('|');
@@ -86,9 +102,12 @@ export function App() {
         {showRail && <Rail {...ctx} />}
         {overlay && <button class="side-scrim" aria-label="Close sidebar" onClick={() => ui({ rail: false, insp: false })} />}
         <main class={'main' + (showRail && size === 'wide' ? '' : ' flat')} aria-label={VIEWS.find((v) => v[0] === view)?.[1]}>
-          <div class="view" key={view + (UNIT_VIEWS.includes(view) ? unit?.id : '')}>
+          <div class="view" key={view + (UNIT_VIEWS.includes(view) ? unit?.id : view === 'book' ? s.ui.bookId : view === 'wb' ? s.ui.boardId : '')}>
             {view === 'home' && <HomeView {...ctx} />}
             {view === 'notes' && <NotesView {...ctx} />}
+            {view === 'library' && <LibraryView {...ctx} />}
+            {view === 'book' && <BookView {...ctx} />}
+            {view === 'wb' && <WhiteboardView {...ctx} />}
             {needsUnit && <NoUnit setModal={setModal} />}
             {!needsUnit && view === 'map' && <BoardView {...ctx} />}
             {!needsUnit && view === 'doc' && <PlanView {...ctx} />}
@@ -128,15 +147,18 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
   const rightToggle = lefty ? () => ui({ rail: !s.ui.rail }) : () => ui({ insp: !s.ui.insp });
   const [, tick] = useState(0);
   useEffect(() => { const h = setInterval(() => tick((x) => x + 1), 1500); return () => clearInterval(h); }, []);
+  const sync = useSync();
+  const syncLabel = !sync.account ? 'Account: sign in to sync' : sync.phase === 'idle' ? 'Synced with ' + providerName(sync.account.provider) : sync.phase === 'syncing' ? 'Syncing' : sync.phase === 'error' ? 'Not synced. Tap for details' : 'Sync needs you. Tap to continue';
   const apps = [
+    ['account', syncLabel, !sync.account ? 'account' : sync.phase === 'error' || sync.phase === 'signed-out' || sync.phase === 'needs-pass' ? 'cloudOff' : 'sync'],
     ['sync', saveStatus.error ? 'Couldn’t save. Tap for details' : 'Saved on this device. Tap for history', saveStatus.error ? 'cloudOff' : 'cloudOk'],
     ['mail', 'Mail', 'mail'], ['gcal', 'Calendar', 'calCheck'], ['classroom', 'Google Classroom', 'classroom']
   ];
   const railLabel = view === 'notes' ? 'Notebooks' : 'Unit outline';
   const inspOk = view !== 'home' && (view === 'notes' ? st.claudeOn : !!unit);
   const [menu, setMenu] = useState(null);
-  const openApp = (id) => id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id);
-  const appItems = apps.map(([id, label, d]) => [id === 'sync' ? (saveStatus.error ? 'Couldn’t save' : 'Saved. Version history') : label, d, () => openApp(id)]);
+  const openApp = (id) => id === 'account' ? setModal({ kind: 'settings', tab: 'account' }) : id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id);
+  const appItems = apps.map(([id, label, d]) => [id === 'sync' ? (saveStatus.error ? 'Couldn’t save' : 'Saved. Version history') : id === 'account' ? (sync.account ? syncLabel : 'Account and sync') : label, d, () => openApp(id)]);
   const toggleClaude = () => ui(claudeOpen ? { insp: false } : { insp: true, ins: 'claude', ...(view === 'home' ? { view: 'notes' } : {}) });
   if (size === 'compact') {
     const name = VIEWS.find((v) => v[0] === view)?.[1];
@@ -173,8 +195,8 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
         <div class="capsule">
           <div role="tablist" aria-label="Views" style={{ display: 'flex', gap: 2 }}>
             {VIEWS.map(([id, name, d], i) => (
-              <button key={id} class="cb" role="tab" aria-selected={String(view === id)} aria-label={name} title={`${name} (⌘${i + 1})`} onClick={() => { ui({ view: id }); setPop(null); }}>
-                <Icon d={d} size={18} />{view === id && <span class="tab-label">{name}</span>}
+              <button key={id} class="cb" role="tab" aria-selected={String(view === id || (id === 'library' && (view === 'book' || view === 'wb')))} aria-label={name} title={`${name} (⌘${i + 1})`} onClick={() => { ui({ view: id }); setPop(null); }}>
+                <Icon d={d} size={18} />{(view === id || (id === 'library' && (view === 'book' || view === 'wb'))) && <span class="tab-label">{name}</span>}
               </button>
             ))}
           </div>
@@ -206,13 +228,13 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
 // Phones get a tab bar, like iPhone apps: the four most used views, and More for the rest.
 function TabBar({ view }) {
   const [more, setMore] = useState(false);
-  const main = ['home', 'notes', 'map', 'doc'];
+  const main = ['home', 'library', 'map', 'doc'];
   const rest = VIEWS.filter((v) => !main.includes(v[0]));
   const inRest = rest.some((v) => v[0] === view);
   return (
     <nav class="tabbar" aria-label="Views">
       {VIEWS.filter((v) => main.includes(v[0])).map(([id, name, d]) => (
-        <button key={id} aria-current={view === id ? 'page' : 'false'} onClick={() => ui({ view: id })}><Icon d={d} size={22} /><span>{name}</span></button>
+        <button key={id} aria-current={view === id || (id === 'library' && (view === 'book' || view === 'wb')) ? 'page' : 'false'} onClick={() => ui({ view: id })}><Icon d={d} size={22} /><span>{name}</span></button>
       ))}
       <div style={{ position: 'relative', flex: 1, display: 'flex' }}>
         <button aria-current={inRest ? 'page' : 'false'} aria-haspopup="menu" aria-expanded={String(more)} onClick={() => setMore(!more)}><Icon d={inRest ? VIEWS.find((v) => v[0] === view)[2] : 'more'} size={22} /><span>{inRest ? VIEWS.find((v) => v[0] === view)[1] : 'More'}</span></button>

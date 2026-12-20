@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CalendarsSheet as Calendars } from './calendars.jsx';
+import { CardEditor, ReviewSheet } from './study.jsx';
+import { AccountSettings } from './account.jsx';
+import { unitCartridge } from './canvas-lms.js';
 import { copyAll, pasteAll } from './transfer.js';
 import { STEELS, NGSS, PRACTICES, CROSSCUTTING, FIELDS, searchStandards, stem } from './standards.js';
 import { ui, update, updUnit, settings as setS, getVersions, restoreVersion, replaceAll, undo, saveStatus, trash } from './store.js';
@@ -25,11 +28,13 @@ export function Modals(props) {
   if (modal.kind === 'history') return <History {...p} />;
   if (modal.kind === 'units') return <Units {...p} />;
   if (modal.kind === 'calendars') return <Calendars {...p} />;
+  if (modal.kind === 'card') return <CardEditor s={p.s} id={modal.id} close={close} />;
+  if (modal.kind === 'review') return <ReviewSheet s={p.s} src={modal.src} close={close} />;
   return null;
 }
 
 /* ---------- Settings ---------- */
-const TABS = [['general', 'General', 'person'], ['appearance', 'Appearance', 'appearance'], ['access', 'Accessibility', 'access'], ['pencil', 'Apple Pencil', 'pen'], ['planning', 'Planning', 'book'], ['connect', 'Connections', 'plug'], ['privacy', 'Privacy', 'lock'], ['claude', 'Claude', 'sparkle']];
+const TABS = [['account', 'Account', 'account'], ['general', 'General', 'person'], ['appearance', 'Appearance', 'appearance'], ['access', 'Accessibility', 'access'], ['pencil', 'Apple Pencil', 'pen'], ['planning', 'Planning', 'book'], ['connect', 'Connections', 'plug'], ['privacy', 'Privacy', 'lock'], ['claude', 'Claude', 'sparkle']];
 const Row = ({ name, note, children }) => (
   <div class="rowline" style={{ minHeight: 64 }}>
     <span class="grow"><span style={{ fontWeight: 600 }}>{name}</span>{note && <span class="note">{note}</span>}</span>{children}
@@ -39,7 +44,7 @@ const Status = ({ children, ok }) => <span class="muted" style={{ fontSize: 13, 
 const Choice = ({ on, onClick, children, style }) => <button role="radio" aria-checked={String(on)} class="choice" onClick={onClick} style={style}>{children}</button>;
 
 function Settings({ s, modal, close, setModal }) {
-  const legacy = { color: 'appearance', fonts: 'appearance', account: 'general', frameworks: 'planning' };
+  const legacy = { color: 'appearance', fonts: 'appearance', frameworks: 'planning' };
   const [tab, setTab] = useState(legacy[modal.tab] || modal.tab || 'general');
   const st = s.settings;
   return (
@@ -54,6 +59,7 @@ function Settings({ s, modal, close, setModal }) {
         <div class="settings-body">
           <div class="dh"><h2>{TABS.find((x) => x[0] === tab)[1]}</h2><button class="ib" style={{ background: 'var(--card)' }} aria-label="Close settings" onClick={close}><Icon d="x" size={16} /></button></div>
           <div class="db" style={{ flex: 1 }}>
+            {tab === 'account' && <AccountSettings Row={Row} />}
             {tab === 'general' && <div class="rows">
               <div class="field-row">
                 <label class="label" for="nm">Your name</label>
@@ -123,7 +129,8 @@ function Settings({ s, modal, close, setModal }) {
               <Row name="Calendars" note={s.calendars.length ? `${s.calendars.length} imported` : 'Import .ics files from Google, Outlook or Apple.'}><button class="btn ghost sm" onClick={() => setModal({ kind: 'calendars' })}>{s.calendars.length ? 'Manage' : 'Import'}</button></Row>
               <Row name="Mail" note="Lessons and notes open as a new email."><Status ok>Ready</Status></Row>
               <Row name="Files and iCloud Drive" note="Save exports and backups from Share."><Status ok>Ready</Status></Row>
-              <Row name="Google Drive and OneDrive" note="Automatic sync."><Status>Next</Status></Row>
+              <Row name="OneDrive and Google Drive" note="Encrypted sync to your own cloud."><button class="btn ghost sm" onClick={() => setTab('account')}>Account</button></Row>
+              <Row name="Canvas" note="Export a unit as a Canvas module from Share. Add your Canvas calendar feed in Calendars."><button class="btn ghost sm" onClick={() => setModal({ kind: 'calendars' })}>Feed</button></Row>
               <Row name="Google Classroom" note="Post slides and handouts to a class."><Status>Later</Status></Row>
             </div>}
             {tab === 'privacy' && <PrivacySettings st={st} />}
@@ -254,6 +261,7 @@ function Share({ s, unit, close }) {
     ...(unit ? [
       ['doc', 'Unit plan', 'PDF', 'Opens the print sheet. Choose Save to Files, or share the PDF.', () => print('doc')],
       ...(code ? [['clock', 'This lesson', 'PDF', lessonTitle, () => print('lesson', code)], ['mail', 'Email this lesson', 'Mail', 'Opens a new email', () => mailto('', `${unit.course}: ${lessonTitle}`, lessonText(unit, code))]] : []),
+      ['canvas', 'Canvas course', '.imscc', 'A module with an overview, a page per lesson and the performance task. In Canvas: Settings › Import Course Content.', () => download(`${unit.title} for Canvas.imscc`, unitCartridge(unit), 'application/zip')],
       ['calCheck', 'Lesson days', 'Calendar file', 'Adds every lesson day to Apple, Google or Outlook Calendar', () => download(`${unit.title} lessons.ics`, icsFor(unit), 'text/calendar')],
       ['mail', 'Email the unit overview', 'Mail', 'Goals, evidence and lesson dates', () => mailto('', `${unit.course}: Unit ${unit.num}, ${unit.title}`, unitText(unit))]
     ] : [])

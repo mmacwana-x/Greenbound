@@ -41,3 +41,25 @@ export async function askClaude(url, ctx, prompt, signal) {
   if (!out) throw new Error('Empty answer');
   return out;
 }
+
+// One-off requests with their own instructions: reading handwriting from a picture, or mapping a note.
+// Each runs only when the teacher taps it, and sends only that picture or note.
+async function askRaw(url, system, content, signal) {
+  if (!url) throw new Error('no-server');
+  const res = await fetch(url, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system, messages: [{ role: 'user', content }] }) });
+  if (!res.ok) throw new Error('Server answered ' + res.status);
+  const data = await res.json();
+  return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+}
+const READ_INK = 'You read handwriting. Transcribe the handwriting in the image exactly as written, keeping line breaks. Write math in plain text (x^2, sqrt(x)). If a mark is a drawing, not words, skip it. Reply with the transcription only. If there are no words, reply with nothing.';
+export async function readHandwriting(url, pngDataUrl, signal) {
+  const data = pngDataUrl.split(',')[1];
+  return askRaw(url, READ_INK, [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data } }, { type: 'text', text: 'Transcribe this handwriting.' }], signal);
+}
+const MAP_NOTE = 'You turn a teacher\'s note into a concept map. Reply with JSON only, no code fence: {"center":"main idea in 2-5 words","nodes":[{"id":"a","label":"2-6 words","parent":"center"},{"id":"b","label":"...","parent":"a"}]}. Use 5 to 14 nodes, at most 3 levels deep. Labels come from the note; never add student names.';
+export async function mapNote(url, title, body, signal) {
+  const out = await askRaw(url, MAP_NOTE, `Note "${title}":\n${body}`, signal);
+  const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+  if (!j.center || !Array.isArray(j.nodes)) throw new Error('Unexpected answer');
+  return j;
+}

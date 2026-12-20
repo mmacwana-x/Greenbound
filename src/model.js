@@ -14,7 +14,8 @@ export function freshState() {
     v: 2,
     settings: { ...SETTINGS },
     ui: { view: 'home', unitId: null, sel: null, rail: true, insp: false, ins: 'details', noteId: null, notesFilter: 'all', tool: 'select' },
-    units: [], notes: [], notebooks: [{ id: 'nb-notes', name: 'Notes' }], trash: [], templates: [], calendars: []
+    units: [], notes: [], notebooks: [{ id: 'nb-notes', name: 'Notes' }], trash: [], templates: [], calendars: [],
+    books: [], boards: [], folders: [], cards: [], elements: []
   };
 }
 
@@ -66,7 +67,7 @@ export const tagsOf = (html) => [...new Set([...plain(html).matchAll(/(?:^|\s)#(
 
 // v1 (the first beta) → v2. The old sample content goes to Recently deleted so nothing is lost.
 export function migrate(raw) {
-  if (raw.v === 2) return { calendars: [], ...raw };
+  if (raw.v === 2) return { calendars: [], books: [], boards: [], folders: [], cards: [], elements: [], ...raw };
   const s = { ...freshState(), ...raw, v: 2 };
   if (!Array.isArray(s.calendars)) s.calendars = [];
   s.settings = { ...SETTINGS, ...raw.settings };
@@ -84,3 +85,15 @@ export function migrate(raw) {
   s.notes = s.notes.filter((n) => !sampleNotes.includes(n.id));
   return s;
 }
+
+// Paper notebooks and PDFs: a book is a list of pages; each page has its own ink, tape, pictures and text.
+// Sizes are CSS pixels at 96 per inch, so a US Letter page is 816 by 1056.
+export const PAPERS = [['blank', 'Blank'], ['lined', 'Lined'], ['grid', 'Grid'], ['dotted', 'Dotted'], ['cornell', 'Cornell']];
+export const COVERS = ['#2E4A3C', '#6E9E80', '#3E6F8F', '#7B6FB0', '#B5603E', '#B08A3C', '#5C6862', '#A2475E'];
+export const blankPage = (paper = 'lined', w = 816, h = 1056) => ({ id: uid(), paper, w, h, ink: [], tapes: [], images: [], texts: [] });
+export function newBook(title = 'New notebook', paper = 'lined', color = COVERS[0]) {
+  const t = Date.now();
+  return { id: uid(), kind: 'notebook', title, color, fav: false, folder: null, paper, pages: [blankPage(paper)], bookmarks: [], recordings: [], created: t, updated: t };
+}
+// A whiteboard of its own: the same board as a unit's, with no planning attached.
+export const newBoard = (title = 'New whiteboard', color = COVERS[2]) => ({ id: uid(), kind: 'board', title, color, fav: false, folder: null, items: [], links: [], ink: [], stickies: [], images: [], tapes: [], cam: { x: 0, y: 0, z: 1 }, lessons: {}, created: Date.now(), updated: Date.now() });

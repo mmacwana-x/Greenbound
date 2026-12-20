@@ -2,6 +2,8 @@ import { render } from 'preact';
 import { init, flushSave } from './store.js';
 import { App } from './shell.jsx';
 import { collectGarbage } from './files.js';
+import { startSync } from './sync.js';
+import { refreshFeeds } from './calendars.jsx';
 import './app.css';
 
 // --- Fill the whole screen as a Home Screen app ---
@@ -24,7 +26,7 @@ fit();
 addEventListener('resize', fit); visualViewport?.addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
 
 // Files no note, unit or trash item points to are cleared at startup, when Undo can no longer need them.
-init().then(() => { render(<App />, document.getElementById('app')); setTimeout(() => collectGarbage().catch(() => {}), 4000); });
+init().then(() => { render(<App />, document.getElementById('app')); startSync(); setTimeout(refreshFeeds, 6000); setTimeout(() => collectGarbage().catch(() => {}), 4000); });
 navigator.storage?.persist?.();
 
 // --- Stay up to date ---

@@ -7,7 +7,8 @@ export const HL_COLORS = [['hl', 'Yellow'], ['#7BD389', 'Green'], ['#F59BC0', 'P
 export const PEN_DEFAULTS = { color: 'ink', size: 4, stability: 0.5, pressure: true, hlColor: 'hl', hlSize: 16, finger: 'auto' };
 
 export const isHl = (k) => k.tool === 'hl' || k.color === 'hl' || HL_COLORS.some(([c]) => c === k.color && k.tool !== 'pen');
-export const inkColor = (k) => (k.color === 'ink' ? 'var(--ink)' : k.color === 'hl' ? '#EFC000' : k.color || 'var(--ink)');
+// concrete: a real color for pictures and PDFs made outside the app, where the theme's --ink doesn't exist.
+export const inkColor = (k, concrete) => (k.color === 'ink' || !k.color ? (concrete ? '#1B2A3A' : 'var(--ink)') : k.color === 'hl' ? '#EFC000' : k.color);
 
 const avg = (a, b) => (a + b) / 2;
 function toPath(pts) {
