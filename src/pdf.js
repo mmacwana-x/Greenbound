@@ -1,6 +1,9 @@
 // PDFs: pdf.js reads and draws pages (loaded only when a PDF is opened); pdf-lib writes the marked-up copy.
 import { fileInfo } from './files.js';
 import { inkPath, inkColor, isHl } from './ink.js';
+import { toneOf } from './model.js';
+// Default ink takes the page's color: dark on light pages, light on dark ones.
+export const inkOn = (k, pg) => (k.color === 'ink' || !k.color ? toneOf(pg).ink : inkColor(k, true));
 
 let lib = null;
 async function pdfjs() {
@@ -58,7 +61,10 @@ export async function exportBookPdf(book, { paper = true } = {}) {
     if (src && pg.pdf != null) { const [copied] = await out.copyPages(src, [pg.pdf]); page = out.addPage(copied); }
     else {
       page = out.addPage([pg.w * k, pg.h * k]);
-      if (paper) for (const l of paperLines(pg)) page.drawLine({ start: { x: l[0] * k, y: (pg.h - l[1]) * k }, end: { x: l[2] * k, y: (pg.h - l[3]) * k }, thickness: 0.5, color: rgb(...hex(l[4] || '#C9D6E2')) });
+      const T = toneOf(pg);
+      if (T.bg !== '#FFFFFF') page.drawRectangle({ x: 0, y: 0, width: pg.w * k, height: pg.h * k, color: rgb(...hex(T.bg)) });
+      if (paper) for (const l of paperLines(pg)) page.drawLine({ start: { x: l[0] * k, y: (pg.h - l[1]) * k }, end: { x: l[2] * k, y: (pg.h - l[3]) * k }, thickness: 0.5, color: rgb(...hex(l[4] || T.line)) });
+      if (paper && pg.paper === 'dotted') for (let y = 12; y < pg.h; y += 24) for (let x = 12; x < pg.w; x += 24) page.drawCircle({ x: x * k, y: (pg.h - y) * k, size: 0.9, color: rgb(...hex(T.dot)) });
     }
     const H = page.getHeight(), sx = page.getWidth() / pg.w;
     for (const im of pg.images || []) {
@@ -66,11 +72,11 @@ export async function exportBookPdf(book, { paper = true } = {}) {
     }
     for (const st of pg.ink || []) {
       const d = inkPath(st); if (!d) continue;
-      page.drawSvgPath(d, { x: 0, y: H, scale: sx, color: rgb(...hex(inkColor(st, true))), opacity: isHl(st) ? 0.4 : 1, borderWidth: 0 });
+      page.drawSvgPath(d, { x: 0, y: H, scale: sx, color: rgb(...hex(inkOn(st, pg))), opacity: isHl(st) ? 0.4 : 1, borderWidth: 0 });
     }
     for (const t of pg.texts || []) {
       const size = (t.size || 18) * sx; let y = H - (t.y * sx) - size;
-      for (const line of String(t.text || '').split('\n')) { page.drawText(line.replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?'), { x: t.x * sx, y, size, font, color: rgb(0.1, 0.14, 0.18) }); y -= size * 1.3; }
+      for (const line of String(t.text || '').split('\n')) { page.drawText(line.replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?'), { x: t.x * sx, y, size, font, color: rgb(...hex(pg.pdf != null ? '#1B2A3A' : toneOf(pg).ink)) }); y -= size * 1.3; }
     }
   }
   return new Blob([await out.save()], { type: 'application/pdf' });
@@ -78,20 +84,23 @@ export async function exportBookPdf(book, { paper = true } = {}) {
 
 // The lines that make up each kind of paper, in page pixels: [x1, y1, x2, y2, color].
 export function paperLines(pg) {
+  const T = toneOf(pg);
   const { w, h, paper } = pg; const out = [];
   if (paper === 'lined' || paper === 'cornell') {
     const top = 96, gap = 32, left = paper === 'cornell' ? 200 : 0, bottom = paper === 'cornell' ? h - 200 : h - 48;
     for (let y = top; y < bottom; y += gap) out.push([left, y, w, y]);
-    if (paper === 'lined') out.push([96, 0, 96, h, '#E8B4A6']);
-    if (paper === 'cornell') out.push([200, 56, 200, h - 200, '#E8B4A6'], [0, h - 200, w, h - 200, '#E8B4A6'], [0, 56, w, 56, '#E8B4A6']);
+    if (paper === 'lined') out.push([96, 0, 96, h, T.margin]);
+    if (paper === 'cornell') out.push([200, 56, 200, h - 200, T.margin], [0, h - 200, w, h - 200, T.margin], [0, 56, w, 56, T.margin]);
   }
-  if (paper === 'grid') { for (let y = 32; y < h; y += 32) out.push([0, y, w, y, '#DCE6EF']); for (let x = 32; x < w; x += 32) out.push([x, 0, x, h, '#DCE6EF']); }
+  if (paper === 'grid') { for (let y = 32; y < h; y += 32) out.push([0, y, w, y, T.line]); for (let x = 32; x < w; x += 32) out.push([x, 0, x, h, T.line]); }
   return out;
 }
 // The same paper as a CSS background (dots are drawn as a repeating gradient).
 export function paperCss(pg, zoom) {
-  if (pg.pdf != null || pg.paper === 'blank') return {};
-  if (pg.paper === 'dotted') { const g = 24 * zoom, d = Math.max(0.5, 1.2 * zoom); return { backgroundImage: `radial-gradient(circle, #B8C6D3 ${d}px, transparent ${d + 0.3}px)`, backgroundSize: `${g}px ${g}px`, backgroundPosition: `${g / 2}px ${g / 2}px` }; }
-  const lines = paperLines(pg).map(([x1, y1, x2, y2, c]) => `<line x1='${x1}' y1='${y1}' x2='${x2}' y2='${y2}' stroke='${(c || '#C9D6E2').replace('#', '%23')}' stroke-width='1'/>`).join('');
-  return { backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='${pg.w}' height='${pg.h}' viewBox='0 0 ${pg.w} ${pg.h}'>${lines}</svg>")`, backgroundSize: '100% 100%' };
+  if (pg.pdf != null) return {};
+  const T = toneOf(pg), backgroundColor = T.bg;
+  if (pg.paper === 'blank') return { backgroundColor };
+  if (pg.paper === 'dotted') { const g = 24 * zoom, d = Math.max(0.5, 1.2 * zoom); return { backgroundColor, backgroundImage: `radial-gradient(circle, ${T.dot} ${d}px, transparent ${d + 0.3}px)`, backgroundSize: `${g}px ${g}px`, backgroundPosition: `${g / 2}px ${g / 2}px` }; }
+  const lines = paperLines(pg).map(([x1, y1, x2, y2, c]) => `<line x1='${x1}' y1='${y1}' x2='${x2}' y2='${y2}' stroke='${(c || T.line).replace('#', '%23')}' stroke-width='1'/>`).join('');
+  return { backgroundColor, backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='${pg.w}' height='${pg.h}' viewBox='0 0 ${pg.w} ${pg.h}'>${lines}</svg>")`, backgroundSize: '100% 100%' };
 }

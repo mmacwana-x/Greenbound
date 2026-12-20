@@ -2,7 +2,7 @@
 // Search reads typed text, PDF text and handwriting you've made searchable.
 import { useMemo, useState } from 'preact/hooks';
 import { update, ui, undo, trash, getState } from '../store.js';
-import { uid, newBook, newBoard, blankPage, PAPERS, COVERS } from '../model.js';
+import { uid, newBook, newBoard, blankPage, PAPERS, COVERS, TONES } from '../model.js';
 import { Icon, Dialog, Menu, toast, openContext, useHold } from '../ui.jsx';
 import { text } from '../util.js';
 import { saveFile } from '../files.js';
@@ -79,7 +79,7 @@ function Cover({ it, folders, onRename, onColor }) {
   );
 }
 
-export function LibraryView({ s, setModal }) {
+export function LibraryView({ s, setModal, dark }) {
   const [sec, setSec] = useState(s.ui.libSec || 'all');
   const [folder, setFolder] = useState(null);
   const [q, setQ] = useState('');
@@ -143,7 +143,7 @@ export function LibraryView({ s, setModal }) {
           ['Note', 'compose', () => makeNote()]
         ]} />}
       </div>
-      {dlg?.kind === 'book' && <NewBook close={() => setDlg(null)} folder={folder} />}
+      {dlg?.kind === 'book' && <NewBook close={() => setDlg(null)} folder={folder} dark={dark} />}
       {dlg?.kind === 'folder' && <FolderDialog f={dlg.f} close={() => setDlg(null)} />}
       {dlg?.kind === 'rename' && <Rename it={dlg.it} close={() => setDlg(null)} />}
       {dlg?.kind === 'color' && (
@@ -158,14 +158,25 @@ export function LibraryView({ s, setModal }) {
   );
 }
 
-function NewBook({ close, folder }) {
+function NewBook({ close, folder, dark }) {
+  const darkApp = !!dark;
   const [title, setTitle] = useState(''), [paper, setPaper] = useState('lined'), [color, setColor] = useState(COVERS[0]);
-  const make = () => { const b = newBook(title.trim() || 'New notebook', paper, color); b.folder = folder || null; update((x) => { x.books.unshift(b); x.ui.view = 'book'; x.ui.bookId = b.id; x.ui.tool = 'pen'; }, { undoable: true }); close(); };
+  const [tone, setTone] = useState(darkApp ? 'dark' : 'white'), [land, setLand] = useState(false);
+  const make = () => { const b = newBook(title.trim() || 'New notebook', paper, color, tone, land); b.folder = folder || null; update((x) => { x.books.unshift(b); x.ui.view = 'book'; x.ui.bookId = b.id; x.ui.tool = 'pen'; }, { undoable: true }); close(); };
   return (
     <Dialog title="New notebook" onClose={close} width={560}>
       <input class="input" aria-label="Notebook name" placeholder="Name" value={title} onInput={(e) => setTitle(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && make()} autoFocus />
       <div class="paper-pick" role="radiogroup" aria-label="Paper">
-        {PAPERS.map(([k, n]) => <button key={k} role="radio" aria-checked={String(paper === k)} onClick={() => setPaper(k)}><span class="paper-swatch" style={paperCss({ paper: k, w: 816, h: 1056 }, 0.1)} /><span>{n}</span></button>)}
+        {PAPERS.map(([k, n]) => <button key={k} role="radio" aria-checked={String(paper === k)} onClick={() => setPaper(k)}><span class="paper-swatch" style={{ aspectRatio: land ? '1056 / 816' : '816 / 1056', ...paperCss({ paper: k, tone, w: land ? 1056 : 816, h: land ? 816 : 1056 }, 0.1) }} /><span>{n}</span></button>)}
+      </div>
+      <div class="nb-row">
+        <div class="tone-pick" role="radiogroup" aria-label="Page color">
+          {Object.entries(TONES).map(([k, t]) => <button key={k} role="radio" aria-checked={String(tone === k)} aria-label={t.name + ' pages'} title={t.name} style={{ background: t.bg }} onClick={() => setTone(k)} />)}
+        </div>
+        <div class="seg sm orient" role="radiogroup" aria-label="Page orientation">
+          <button role="radio" aria-checked={String(!land)} aria-label="Portrait" title="Portrait" onClick={() => setLand(false)}><span class="orient-ico" /></button>
+          <button role="radio" aria-checked={String(land)} aria-label="Landscape" title="Landscape" onClick={() => setLand(true)}><span class="orient-ico land" /></button>
+        </div>
       </div>
       <div class="swatches" role="radiogroup" aria-label="Cover color">{COVERS.map((c) => <button key={c} role="radio" aria-label="Cover color" aria-checked={String(color === c)} style={{ background: c }} onClick={() => setColor(c)} />)}</div>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button class="btn primary" onClick={make}><Icon d="check" size={18} />Create</button></div>

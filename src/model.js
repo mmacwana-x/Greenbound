@@ -90,10 +90,19 @@ export function migrate(raw) {
 // Sizes are CSS pixels at 96 per inch, so a US Letter page is 816 by 1056.
 export const PAPERS = [['blank', 'Blank'], ['lined', 'Lined'], ['grid', 'Grid'], ['dotted', 'Dotted'], ['cornell', 'Cornell']];
 export const COVERS = ['#2E4A3C', '#6E9E80', '#3E6F8F', '#7B6FB0', '#B5603E', '#B08A3C', '#5C6862', '#A2475E'];
-export const blankPage = (paper = 'lined', w = 816, h = 1056) => ({ id: uid(), paper, w, h, ink: [], tapes: [], images: [], texts: [] });
-export function newBook(title = 'New notebook', paper = 'lined', color = COVERS[0]) {
+// Page colors. Dark ones get dim lines and light default ink, so writing stays readable at night.
+export const TONES = {
+  white: { name: 'White', bg: '#FFFFFF', line: '#C9D6E2', margin: '#E8B4A6', dot: '#B8C6D3', ink: '#1B2A3A' },
+  cream: { name: 'Cream', bg: '#F6F0E1', line: '#DCCFB4', margin: '#E2A894', dot: '#C9BB9C', ink: '#2A2418' },
+  gray: { name: 'Gray', bg: '#38383C', line: '#54545A', margin: '#7D5852', dot: '#66666D', ink: '#EDEAE3' },
+  dark: { name: 'Black', bg: '#141416', line: '#2E2E34', margin: '#5C3B36', dot: '#3C3C43', ink: '#EDEAE3' }
+};
+export const toneOf = (pg) => TONES[pg?.tone] || TONES.white;
+export const blankPage = (paper = 'lined', w = 816, h = 1056, tone = 'white') => ({ id: uid(), paper, w, h, tone, ink: [], tapes: [], images: [], texts: [] });
+export const LANDSCAPE = [1056, 816], PORTRAIT = [816, 1056];
+export function newBook(title = 'New notebook', paper = 'lined', color = COVERS[0], tone = 'white', landscape = false) {
   const t = Date.now();
-  return { id: uid(), kind: 'notebook', title, color, fav: false, folder: null, paper, pages: [blankPage(paper)], bookmarks: [], recordings: [], created: t, updated: t };
+  return { id: uid(), kind: 'notebook', title, color, fav: false, folder: null, paper, tone, landscape, pages: [blankPage(paper, ...(landscape ? LANDSCAPE : PORTRAIT), tone)], bookmarks: [], recordings: [], created: t, updated: t };
 }
 // A whiteboard of its own: the same board as a unit's, with no planning attached.
 export const newBoard = (title = 'New whiteboard', color = COVERS[2]) => ({ id: uid(), kind: 'board', title, color, fav: false, folder: null, items: [], links: [], ink: [], stickies: [], images: [], tapes: [], cam: { x: 0, y: 0, z: 1 }, lessons: {}, created: Date.now(), updated: Date.now() });

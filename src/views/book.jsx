@@ -8,10 +8,10 @@ import { SelectionBar, EraserPop, LassoPop, ElementsPop, placeElement, saveEleme
 import { useRecorder, Playback, ghosted } from '../audio.jsx';
 import { PenSettings } from './board.jsx';
 import { Icon, toast, openContext } from '../ui.jsx';
-import { uid, blankPage, PAPERS } from '../model.js';
+import { uid, blankPage, PAPERS, TONES, toneOf } from '../model.js';
 import { fileUrl, saveFile } from '../files.js';
 import { pickFile } from '../capture.jsx';
-import { renderPdfPage, paperCss, exportBookPdf } from '../pdf.js';
+import { renderPdfPage, paperCss, exportBookPdf, inkOn } from '../pdf.js';
 import { download } from '../util.js';
 import { readHandwriting } from '../claude.js';
 import { inkPicture } from '../inkui.jsx';
@@ -218,14 +218,19 @@ function BookInner({ s, setModal, book }) {
   const pickElement = (el) => { const pg = pages[cur]; const strokes = placeElement(el, pg.w / 2, Math.min(pg.h - 80, (scroller.current.scrollTop - tops[cur] + scroller.current.clientHeight / 2) / zoom), 90); updPage(cur, (g) => { g.ink.push(...strokes); }, { undoable: true }); setPenPop(null); ui({ tool: 'select' }); setSel(cur, strokes.map((k) => 'ink:' + k.id)); };
 
   /* ----- pages ----- */
-  const addPage = (after = cur, paper = pages[after]?.pdf != null ? (book.paper || 'lined') : pages[after]?.paper || book.paper) => { const pg = blankPage(paper, pages[after]?.pdf != null ? 816 : pages[after]?.w || 816, pages[after]?.pdf != null ? 1056 : pages[after]?.h || 1056); updBook(book.id, (b) => { b.pages.splice(after + 1, 0, pg); }, { undoable: true }); setTimeout(() => goTo(after + 1), 80); };
+  const addPage = (after = cur, paper = pages[after]?.pdf != null ? (book.paper || 'lined') : pages[after]?.paper || book.paper) => { const prev = pages[after], fromPdf = prev?.pdf != null; const pg = blankPage(paper, fromPdf ? 816 : prev?.w || 816, fromPdf ? 1056 : prev?.h || 1056, fromPdf ? (book.tone || 'white') : prev?.tone || book.tone || 'white'); updBook(book.id, (b) => { b.pages.splice(after + 1, 0, pg); }, { undoable: true }); setTimeout(() => goTo(after + 1), 80); };
   const pageMenu = (i) => {
     const pg = pages[i]; const marked = (book.bookmarks || []).includes(pg.id);
     return [
       ['Add a page after', 'plus', () => addPage(i)],
       ['Duplicate page', 'duplicate', () => updBook(book.id, (b) => { const c = structuredClone(b.pages[i]); c.id = uid(); b.pages.splice(i + 1, 0, c); }, { undoable: true })],
       [marked ? 'Remove bookmark' : 'Bookmark', 'bookmark', () => toggleMark(pg.id)],
-      ...(pg.pdf == null ? [null, ...PAPERS.map(([k, n]) => [n + (pg.paper === k ? ' (current)' : ''), 'page', () => updPage(i, (g) => { g.paper = k; }, { undoable: true })])] : []),
+      ...(pg.pdf == null ? [
+        [pg.w > pg.h ? 'Turn to portrait' : 'Turn to landscape', 'pages', () => updPage(i, (g) => { [g.w, g.h] = [g.h, g.w]; }, { undoable: true })],
+        null, ...PAPERS.map(([k, n]) => [n + (pg.paper === k ? ' (current)' : ''), 'page', () => updPage(i, (g) => { g.paper = k; }, { undoable: true })]),
+        null, ...Object.entries(TONES).map(([k, t]) => [t.name + ' page' + ((pg.tone || 'white') === k ? ' (current)' : ''), 'palette', () => updPage(i, (g) => { g.tone = k; }, { undoable: true })]),
+        null, ['Use this look on every page', 'layers', () => updBook(book.id, (b) => { for (const g of b.pages) if (g.pdf == null) { g.paper = pg.paper; g.tone = pg.tone || 'white'; if ((g.w > g.h) !== (pg.w > pg.h)) [g.w, g.h] = [g.h, g.w]; } b.paper = pg.paper; b.tone = pg.tone; }, { undoable: true })]
+      ] : []),
       null,
       ['Delete page', 'trash', () => { if (pages.length < 2) { toast('A notebook keeps at least one page'); return; } updBook(book.id, (b) => { b.pages.splice(i, 1); b.bookmarks = (b.bookmarks || []).filter((x) => x !== pg.id); }, { undoable: true }); toast('Page deleted', { label: 'Undo', run: undo }); }, { destructive: true }]
     ];
@@ -277,7 +282,7 @@ function BookInner({ s, setModal, book }) {
                     onPointerDown={(e) => { if (e.button) return; const t = setTimeout(() => openContext(e.clientX, e.clientY, pageMenu(i), 'Page ' + (i + 1)), 450); const c = () => { clearTimeout(t); removeEventListener('pointerup', c); removeEventListener('pointermove', c); }; addEventListener('pointerup', c); addEventListener('pointermove', (m) => { if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 8) c(); }); }}>
                     <span class="thumb-page" style={{ aspectRatio: `${pg.w} / ${pg.h}`, ...paperCss(pg, 0.12) }}>
                       {pg.pdf != null && <PdfCanvas att={book.att} n={pg.pdf} zoom={0.14} />}
-                      <svg viewBox={`0 0 ${pg.w} ${pg.h}`} aria-hidden="true">{pg.ink.map((k) => <path key={k.id} d={inkPath(k)} fill={inkColor(k, true)} fill-opacity={isHl(k) ? 0.4 : 1} />)}</svg>
+                      <svg viewBox={`0 0 ${pg.w} ${pg.h}`} aria-hidden="true">{pg.ink.map((k) => <path key={k.id} d={inkPath(k)} fill={inkOn(k, pg)} fill-opacity={isHl(k) ? 0.4 : 1} />)}</svg>
                     </span>
                     <span class="thumb-n">{i + 1}{marks.includes(pg.id) && <Icon d="bookmark" size={10} />}</span>
                   </button>
@@ -308,7 +313,7 @@ function BookInner({ s, setModal, book }) {
                     const o = dragOff(i, 'ink:' + k.id); const on = sel.page === i && sel.keys.has('ink:' + k.id); const d = inkPath(k, k.id === 'live' && !k.shape);
                     return <g key={k.id} transform={`translate(${o[0]} ${o[1]})`} opacity={ghosted(k, play) ? 0.12 : 1}>
                       {on && <path d={d} fill="none" stroke="var(--acc2)" stroke-opacity=".5" stroke-width={10 / zoom} />}
-                      <path d={d} fill={inkColor(k, true)} fill-opacity={isHl(k) ? 0.4 : 1} stroke={isHl(k) ? 'none' : inkColor(k, true)} stroke-width={isHl(k) ? 0 : Math.max(0.5, 0.8 / zoom)} stroke-linejoin="round" />
+                      <path d={d} fill={inkOn(k, pg)} fill-opacity={isHl(k) ? 0.4 : 1} stroke={isHl(k) ? 'none' : inkOn(k, pg)} stroke-width={isHl(k) ? 0 : Math.max(0.5, 0.8 / zoom)} stroke-linejoin="round" />
                     </g>;
                   })}
                   {(pg.tapes || []).map((tp) => { const o = dragOff(i, 'tape:' + tp.id); return <rect key={tp.id} x={tp.x + o[0]} y={tp.y + o[1]} width={tp.w} height={tp.h} rx="3" fill={tp.hidden ? TAPE_FILL : 'transparent'} stroke={sel.keys.has('tape:' + tp.id) && sel.page === i ? 'var(--acc2)' : tp.hidden ? 'rgba(0,0,0,.08)' : '#C9A85C'} stroke-width={1.5 / zoom} stroke-dasharray={tp.hidden ? undefined : `${5 / zoom} ${4 / zoom}`} />; })}
@@ -320,7 +325,7 @@ function BookInner({ s, setModal, book }) {
                 </svg>
                 {(pg.texts || []).map((t) => { const o = dragOff(i, 'text:' + t.id); return (
                   <textarea key={t.id} id={'tx-' + t.id} class={'page-text' + (sel.page === i && sel.keys.has('text:' + t.id) ? ' on' : '')} aria-label="Text box" placeholder="Type here" defaultValue={t.text}
-                    style={{ left: (t.x + o[0]) * zoom, top: (t.y + o[1]) * zoom, width: (t.w || 320) * zoom, fontSize: (t.size || 18) * zoom }}
+                    style={{ left: (t.x + o[0]) * zoom, top: (t.y + o[1]) * zoom, width: (t.w || 320) * zoom, fontSize: (t.size || 18) * zoom, color: pg.pdf != null ? '#1B2A3A' : toneOf(pg).ink }}
                     onPointerDown={(e) => { if (tool === 'select' || tool === 'text') e.stopPropagation(); }}
                     onInput={(e) => { e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = e.currentTarget.scrollHeight + 'px'; }}
                     onBlur={(e) => { const v = e.currentTarget.value; if (!v.trim()) updPage(i, (g) => { g.texts = g.texts.filter((x) => x.id !== t.id); }); else if (v !== t.text) updPage(i, (g) => { g.texts.find((x) => x.id === t.id).text = v; }, { undoable: true }); }} />
@@ -346,7 +351,7 @@ function BookInner({ s, setModal, book }) {
       <div class="float toolbar glass" role="toolbar" aria-label="Pencil tools" style={{ bottom: 16, left: '50%', transform: 'translateX(-50%)' }}>
         {TOOLS.map((x, j) => x ? <button key={x[0]} class={'tb' + (x[0] === 'pen' ? ' ink' : '')} aria-label={tool === x[0] && ['pen', 'hl', 'erase', 'lasso'].includes(x[0]) ? x[1] + ' settings' : x[1]} title={x[1]} aria-pressed={String(tool === x[0] || (x[0] === 'elements' && penPop === 'elements'))}
           onClick={() => { if (x[0] === 'elements') { setPenPop(penPop === 'elements' ? null : 'elements'); return; } if (['pen', 'hl', 'erase', 'lasso'].includes(x[0]) && tool === x[0]) { setPenPop(penPop === x[0] ? null : x[0]); return; } setPenPop(null); ui({ tool: x[0] }); }}>
-          <Icon d={x[2]} size={18} />{(x[0] === 'pen' || x[0] === 'hl') && <span class="tb-swatch" style={{ background: inkColor({ color: x[0] === 'pen' ? pen.color : pen.hlColor }, true) }} />}</button> : <span key={j} class="sep" />)}
+          <Icon d={x[2]} size={18} />{(x[0] === 'pen' || x[0] === 'hl') && <span class="tb-swatch" style={{ background: x[0] === 'pen' && (pen.color === 'ink' || !pen.color) ? (pages[cur]?.pdf != null ? '#1B2A3A' : toneOf(pages[cur]).ink) : inkColor({ color: x[0] === 'pen' ? pen.color : pen.hlColor }, true) }} />}</button> : <span key={j} class="sep" />)}
         <span class="sep" />
         <button class="tb" aria-label="Undo" disabled={!canUndo()} onClick={undo}><Icon d="undo" size={18} /></button>
         <button class="tb" aria-label="Redo" disabled={!canRedo()} onClick={redo}><Icon d="redo" size={18} /></button>
