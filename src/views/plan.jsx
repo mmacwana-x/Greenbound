@@ -1,4 +1,7 @@
+import { useState } from 'preact/hooks';
 import { ui, updUnit } from '../store.js';
+import { addLesson } from '../model.js';
+import { PlanPrompts } from './prompts.jsx';
 import { COVERS, coverOf } from '../covers.js';
 import { Editable, Field, Icon } from '../ui.jsx';
 import { FormatBar } from './format.jsx';
@@ -12,6 +15,8 @@ const STAGE_ROWS = [
 export function PlanView({ s, unit, setPresent }) {
   const set = (k) => (html) => html !== unit.plan[k] && updUnit((u) => { u.plan[k] = html; }, { undoable: true });
   const tab = s.ui.planTab || 'lessons';
+  const [prompts, setPrompts] = useState(false);
+  const mins = (code) => (unit.lessons[code]?.agenda || []).reduce((a, r) => a + (+r.min || 0), 0);
   const { lessons, done: taught } = lessonProgress(unit);
   const next = lessons.find((l) => !l.done && l.ds.length);
   return (
@@ -45,17 +50,21 @@ export function PlanView({ s, unit, setPresent }) {
             </section>
           ))}
           {tab === 'lessons' && <ol class="lesson-rows">
-            {lessons.map(({ it, ds, done }) => (
+            {lessons.map(({ it, ds, done }, k) => (
               <li key={it.id} class={'lesson-row' + (next && next.it.id === it.id ? ' next' : '')}>
                 <button class="lesson-open" onClick={() => ui({ view: 'lesson', sel: it.code })}>
-                  <span class={'lesson-mark' + (done ? ' done' : '')} aria-label={done ? 'Taught' : undefined}>{done ? <Icon d="check" size={16} /> : it.code.slice(1)}</span>
-                  <span class="grow"><span class="note">{ds.map(short).join(' + ') || 'Not scheduled yet'}</span><span class="t one">{it.title}</span></span>
+                  <span class={'lesson-mark' + (done ? ' done' : '')} aria-label={done ? 'Taught' : undefined}>{done ? <Icon d="check" size={16} /> : k + 1}</span>
+                  <span class="grow"><span class="note">{ds.map(short).join(' + ') || 'Not scheduled yet'}{mins(it.code) ? `, ${mins(it.code)} min` : ''}</span><span class="t one">{it.title}</span></span>
                 </button>
                 {next && next.it.id === it.id && <button class="btn primary" onClick={() => setPresent({ kind: 'slides', code: it.code })}><Icon d="play" size={14} fill />Teach</button>}
               </li>
             ))}
-            {!lessons.length && <p class="muted">Add lessons on the board.</p>}
+            <li class="lesson-adds">
+              <button class="btn ghost" onClick={() => updUnit((u) => { addLesson(u); }, { undoable: true })}><Icon d="plus" size={16} />Add lesson</button>
+              <button class="btn ghost" onClick={() => setPrompts(true)}><Icon d="wand" size={16} />Plan with prompts</button>
+            </li>
           </ol>}
+          {prompts && <PlanPrompts s={s} unit={unit} onClose={() => setPrompts(false)} />}
         </div>
       </div>
     </>

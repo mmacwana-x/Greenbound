@@ -7,12 +7,13 @@ import { inkPath, inkColor, isHl, PEN_COLORS, HL_COLORS, PEN_DEFAULTS } from '..
 import { recognizeShape, eraseFrom, strokeHit, restyle, scaleStrokes, strokesBox } from '../ink-tools.js';
 import { SelectionBar, EraserPop, LassoPop, ElementsPop, placeElement, saveElement, makeCard, inkToText, TextResult, useLaser, LaserTrail, TapeDefs, TAPE_FILL } from '../inkui.jsx';
 import { useRecorder, Playback, ghosted } from '../audio.jsx';
-import { Icon, toast, openContext, Slider } from '../ui.jsx';
-import { STAGES, uid, blankLesson } from '../model.js';
+import { Icon, toast, openContext, Slider, Menu } from '../ui.jsx';
+import { PlanPrompts } from './prompts.jsx';
+import { STAGES, uid, blankLesson, addLesson } from '../model.js';
 import { fileUrl, saveFile, recognize } from '../files.js';
 import { pickFile } from '../capture.jsx';
 
-const TOOLS = [['select', 'Select and move', 'cursor'], ['pen', 'Pen', 'pen'], ['hl', 'Highlighter', 'highlighter'], ['erase', 'Eraser', 'eraser'], ['lasso', 'Lasso select', 'lasso'], ['tape', 'Tape, to hide answers', 'tape'], ['laser', 'Laser pointer', 'laser'], null, ['sticky', 'Sticky note', 'sticky'], ['node', 'Add card', 'node'], ['image', 'Add a photo or scan', 'image'], ['elements', 'Elements', 'element'], ['link', 'Connect cards', 'connect']];
+const TOOLS = [['select', 'Select and move', 'cursor'], ['pen', 'Pen', 'pen'], ['hl', 'Highlighter', 'highlighter'], ['erase', 'Eraser', 'eraser'], ['lasso', 'Lasso select', 'lasso'], ['tape', 'Tape, to hide answers', 'tape'], ['laser', 'Laser pointer', 'laser'], null, ['elements', 'Elements', 'element'], ['link', 'Connect cards', 'connect']];
 const BANDS = [0, 48, 304, 464];
 const SPAN = 40000;
 const SNAP = 8;
@@ -44,6 +45,9 @@ export function BoardView({ s, unit, setModal, upd }) {
   const setPen = (patch) => setS({ pen: { ...pen, ...patch } });
   const snapOn = s.settings.snap !== false;
   const [penPop, setPenPop] = useState(null);
+  const [adding, setAdding] = useState(false);
+  // A new unit starts with the prompts instead of a bare template.
+  const [prompts, setPrompts] = useState(() => !!unit.fresh && unit.kind !== 'board');
   const ubd = s.settings.ubd && !free, lefty = s.settings.lefty;
   const [cam, setCam] = useState(unit.cam || { x: 0, y: 0, z: 1 });
   const [sel, setSelRaw] = useState(new Set());
@@ -174,9 +178,6 @@ export function BoardView({ s, unit, setModal, upd }) {
       if (k && e.pointerType !== 'touch' && !k.locked) { setSel(new Set([key('ink', k.id)])); startDrag(new Set([key('ink', k.id)]), p); return; }
       if (k && e.pointerType === 'touch') { pan.current = { start: [e.clientX, e.clientY], cam, tapInk: k.id }; return; }
     }
-    if (tool === 'sticky') { const id = uid(); updUnit((u) => u.stickies.push({ id, x: p[0] - 75, y: p[1] - 30, text: '' }), { undoable: true }); ui({ tool: 'select' }); setTimeout(() => document.getElementById('st-' + id)?.focus(), 60); return; }
-    if (tool === 'node') { addCard(p); return; }
-    if (tool === 'image') { addImage(p); return; }
     pan.current = { start: [e.clientX, e.clientY], cam, tap: true };
   };
   const onMove = (e) => {
@@ -262,7 +263,6 @@ export function BoardView({ s, unit, setModal, upd }) {
   const toggleTape = (id) => updUnit((u) => { const t = u.tapes.find((x) => x.id === id); if (t) t.hidden = !t.hidden; });
   const objDown = (e, k, p) => {
     // Placing tools place wherever you tap, even on top of a card.
-    if (tool === 'image' || tool === 'sticky' || tool === 'node') { onDown(e); return; }
     const [type, id] = split(k);
     if (tool === 'link' && type === 'card') {
       if (!linkFrom) { setLinkFrom(id); return; }
@@ -421,6 +421,17 @@ export function BoardView({ s, unit, setModal, upd }) {
     }, { undoable: true });
     ui({ sel: code, insp: true, ins: 'details', tool: 'select' });
   };
+  const middle = () => { const r = vp.current.getBoundingClientRect(); return world(r.left + r.width / 2, r.top + r.height / 2); };
+  const lookAt = (x, y) => { const r = vp.current.getBoundingClientRect(); setCam((c) => ({ ...c, x: r.width / 2 - x * c.z, y: r.height / 2 - y * c.z })); };
+  const newLesson = () => {
+    let at; updUnit((u) => { const code = addLesson(u); at = u.items.find((i) => i.code === code); }, { undoable: true });
+    lookAt(at.x + 60, at.y + 24); ui({ sel: at.code, insp: true, ins: 'details', tool: 'select' });
+  };
+  const newSticky = () => { const [x, y] = middle(); const id = uid(); updUnit((u) => u.stickies.push({ id, x: x - 75, y: y - 30, text: '' }), { undoable: true }); setTimeout(() => document.getElementById('st-' + id)?.focus(), 60); };
+  const addItems = [
+    ...(free ? [] : [['Plan with prompts', 'wand', () => setPrompts(true)], null, ['Lesson', 'clock', newLesson]]),
+    ['Card', 'node', () => addCard(middle())], ['Sticky note', 'sticky', newSticky], ['Photo or scan', 'image', () => addImage(middle())]
+  ];
   const addImage = async ([x, y]) => {
     const f = await pickFile('image/*'); if (!f) return;
     const att = await saveFile(f, f.name || 'Picture');
@@ -543,6 +554,11 @@ export function BoardView({ s, unit, setModal, upd }) {
       {recorder.rec && <div class="float rec-pill glass" role="status" style={{ top: 16, right: 16 }}><span class="rec-dot" />{recorder.label}</div>}
       {play && <Playback recordings={recs} cur={play.cur} setCur={(c) => setPlay((p) => ({ ...p, cur: c }))} time={play.time} setTime={(t) => setPlay((p) => (p ? { ...p, time: t } : p))} seekTo={play.seek} onClose={() => setPlay(null)} />}
       <div class="float toolbar glass" role="toolbar" aria-label="Whiteboard tools" style={{ bottom: 16, left: '50%', transform: 'translateX(-50%)' }}>
+        <div style={{ position: 'relative' }}>
+          <button class="tb tb-add" aria-label="Add" aria-haspopup="menu" aria-expanded={String(adding)} title="Add a lesson, card, sticky note or photo" onClick={() => { setPenPop(null); setAdding(!adding); }}><Icon d="plus" size={20} /></button>
+          {adding && <Menu label="Add" onClose={() => setAdding(false)} style={{ bottom: 56, left: 0, top: 'auto' }} items={addItems} />}
+        </div>
+        <span class="sep" />
         {TOOLS.map((x, i) => x ? <button key={x[0]} class={'tb' + (x[0] === 'pen' ? ' ink' : '')} aria-label={tool === x[0] && ['pen', 'hl', 'erase', 'lasso'].includes(x[0]) ? x[1] + ' settings' : x[1]} title={x[1]} aria-pressed={String(tool === x[0] || (x[0] === 'elements' && penPop === 'elements'))} aria-expanded={['pen', 'hl', 'erase', 'lasso', 'elements'].includes(x[0]) ? String(penPop === x[0]) : undefined}
           onClick={() => {
             if (x[0] === 'elements') { setPenPop(penPop === 'elements' ? null : 'elements'); return; }
@@ -555,6 +571,7 @@ export function BoardView({ s, unit, setModal, upd }) {
       {penPop === 'erase' && <EraserPop pen={pen} setPen={setPen} />}
       {penPop === 'lasso' && <LassoPop pen={pen} setPen={setPen} />}
       {penPop === 'elements' && <ElementsPop s={s} onPick={pickElement} onClose={() => setPenPop(null)} />}
+      {prompts && <PlanPrompts s={s} unit={unit} onClose={() => setPrompts(false)} />}
       <div class="float vgroup glass" role="group" aria-label="Zoom" style={{ bottom: 16, [lefty ? 'left' : 'right']: 16 }}>
         <button class="ib" aria-label="Zoom in" onClick={() => { const r = vp.current.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, cam.z * 1.2); }}><Icon d="plus" size={18} /></button>
         <button class="ib" aria-label="Zoom out" onClick={() => { const r = vp.current.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, cam.z / 1.2); }}><Icon d="minus" size={18} /></button>

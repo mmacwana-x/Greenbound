@@ -23,7 +23,7 @@ function WhiteboardView(ctx) {
   </>;
 }
 import { PlanView } from './views/plan.jsx';
-import { LessonView } from './views/lesson.jsx';
+import { LessonView, AgendaEditor } from './views/lesson.jsx';
 import { PacingView } from './views/pacing.jsx';
 import { SlidesView, Presenter } from './views/slides.jsx';
 import { HomeView, Splash, WIDGETS, DEFAULT_HOME } from './views/home.jsx';
@@ -345,7 +345,11 @@ function Details({ s, unit, t, setModal }) {
         <textarea class="field" rows={2} aria-label="Title" value={it.title} onBlur={(e) => e.currentTarget.value !== it.title && set('title')(e.currentTarget.value)} style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', resize: 'none', lineHeight: 1.2 }} />
         <span class="muted" style={{ fontSize: 13 }}>{STAGES[it.stage]}, {kind}</span>
       </div>
-      {it.stage === 3 && <button class="btn" onClick={() => ui({ view: 'lesson', sel: it.code })}>Open lesson<Icon d="arrowRight" size={16} /></button>}
+      {it.stage === 3 && unit.lessons[it.code] && <>
+        <label class="days-row">Days<input type="number" min="1" max="10" value={unit.lessons[it.code].days} aria-label="Class days for this lesson" onChange={(e) => updUnit((u) => { u.lessons[it.code].days = Math.max(1, +e.currentTarget.value || 1); }, { undoable: true })} /></label>
+        <AgendaEditor unit={unit} code={it.code} period={s.settings.period || 50} compact />
+        <button class="btn ghost" onClick={() => ui({ view: 'lesson', sel: it.code })}>Materials, safety and notes<Icon d="arrowRight" size={16} /></button>
+      </>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16, borderTop: '1px solid var(--rule)' }}>
         <div style={{ display: 'flex', alignItems: 'center' }}><span class="label" style={{ flex: 1 }}>Standards</span><button class="ib sm" aria-label="Add from the standards library" style={{ background: 'var(--card)' }} onClick={() => setModal({ kind: 'standards', target: it.id })}><Icon d="plus" size={14} /></button></div>
         {dims.map(([k, label, c]) => (

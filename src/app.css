@@ -1146,3 +1146,28 @@ a.btn { text-decoration: none; }
 .gs-tile span { padding: 0 24px; text-align: center; }
 /* The + for new things is the Greenbound pen, drawn in the button's own colour */
 .pen-mark { width: 28px; height: 28px; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+/* Plan with prompts */
+.prompts { display: flex; flex-direction: column; gap: 12px; }
+.prompt-dots { display: flex; gap: 6px; }
+.prompt-dots span { flex: 1; height: 4px; border-radius: 2px; background: var(--off); }
+.prompt-dots span.on { background: var(--tint); }
+.prompt-q { font-size: 22px; line-height: 28px; font-weight: 600; margin-top: 8px; }
+.prompts .note { margin: 0; }
+.prompt-a { font-size: 17px; line-height: 24px; resize: none; }
+.prompt-lessons { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.prompt-lessons label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; flex: 1 1 140px; }
+.prompt-lessons .seg { flex: 1 1 100%; }
+.prompt-lessons .seg > button { height: 44px; font-size: 14px; }
+.prompt-acts { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+/* The board's Add button, and lesson timing in its side panel */
+.tb.tb-add { background: var(--tintFill); color: var(--onTint); }
+.days-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; }
+.days-row input { width: 64px; height: 36px; border: 1px solid var(--rule); border-radius: 10px; background: transparent; color: var(--text); padding: 0 8px; font-size: 15px; }
+.agenda.compact .h2 { font-size: 15px; }
+.agenda.compact .rowline { flex-wrap: wrap; row-gap: 2px; }
+.agenda.compact .rowline > :nth-child(3) { flex: 1 1 100% !important; order: 5; }
+.agenda.compact .rowline input[type=number] { font-size: 17px !important; width: 44px !important; }
+.lesson-adds { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.lesson-adds .btn { height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.sz-compact .unit-head { margin: 0; flex-wrap: wrap; }
+.sz-compact .unit-count b { font-size: 34px; line-height: 36px; }

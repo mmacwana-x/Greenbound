@@ -1,16 +1,15 @@
 import { ui, updUnit, undo } from '../store.js';
 import { Editable, Field, Icon, toast } from '../ui.jsx';
 import { lessonItems, datesFor, short } from '../util.js';
-import { uid } from '../model.js';
+import { uid, addLesson } from '../model.js';
 
 export function LessonView({ s, unit }) {
   const items = lessonItems(unit);
   const it = items.find((i) => i.code === s.ui.sel) || items[0];
-  if (!it) return <div class="page"><h1 class="h1">No lessons yet</h1><p class="muted">Add a lesson card to the Learning plan on the board.</p><button class="btn" style={{ alignSelf: 'flex-start' }} onClick={() => ui({ view: 'map', tool: 'node' })}>Go to the map</button></div>;
+  if (!it) return <div class="page"><h1 class="h1">No lessons yet</h1><button class="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { let c; updUnit((u) => { c = addLesson(u); }, { undoable: true }); ui({ sel: c }); }}><Icon d="plus" size={16} />Add a lesson</button></div>;
   const L = unit.lessons[it.code];
   const idx = items.indexOf(it);
   const period = s.settings.period || 50;
-  const total = L.agenda.reduce((a, r) => a + (+r.min || 0), 0);
   const up = (fn) => updUnit((u) => fn(u.lessons[it.code], u), { undoable: true });
   const dates = datesFor(unit, it.code);
   const listEditor = (key, title, icon, ph) => (
@@ -48,27 +47,7 @@ export function LessonView({ s, unit }) {
           </div>
         </header>
 
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline' }}>
-            <h2 class="h2" style={{ flex: 1 }}>Agenda</h2>
-            <span style={{ fontSize: 13, color: total > period ? 'var(--O)' : 'var(--muted)', fontWeight: total > period ? 600 : 400 }}>{total} of {period} min{total > period ? ', over by ' + (total - period) : ''}</span>
-          </div>
-          <div style={{ display: 'flex', gap: 4 }} aria-hidden="true">
-            {L.agenda.map((r, i) => <span key={r.id} style={{ flex: Math.max(1, +r.min || 1), height: 6, borderRadius: 3, background: i === L.main ? 'var(--acc)' : 'var(--off)' }} />)}
-          </div>
-          <div class="rows">
-            {L.agenda.map((r, i) => (
-              <div key={r.id} class="rowline" style={{ alignItems: 'center' }}>
-                <input type="number" min="0" value={r.min} aria-label={'Minutes for ' + r.name} onChange={(e) => up((l) => { l.agenda[i].min = +e.currentTarget.value || 0; })} style={{ width: 56, border: 'none', background: 'transparent', fontSize: 22, fontWeight: 300, padding: 0 }} />
-                <Field value={r.name} ph="Step" label="Step name" onChange={(v) => up((l) => { l.agenda[i].name = v; })} style={{ width: 120, fontWeight: 600, fontSize: 14 }} />
-                <Field value={r.what} ph="What happens" label={'What happens in ' + r.name} onChange={(v) => up((l) => { l.agenda[i].what = v; })} style={{ flex: 1, fontSize: 14, color: 'var(--soft)' }} />
-                <button class="ib sm noprint" aria-label={(i === L.main ? 'Main activity: ' : 'Make main activity: ') + r.name} aria-pressed={String(i === L.main)} onClick={() => up((l) => { l.main = i; })}><span class="dot" style={{ margin: 0, background: i === L.main ? 'var(--acc)' : 'var(--off)' }} /></button>
-                <button class="ib sm noprint" aria-label={'Remove ' + r.name} onClick={() => { up((l) => { l.agenda.splice(i, 1); if (l.main >= l.agenda.length) l.main = 0; }); toast('Step removed', { label: 'Undo', run: undo }); }}><Icon d="x" size={14} /></button>
-              </div>
-            ))}
-          </div>
-          <button class="btn ghost sm noprint" style={{ alignSelf: 'flex-start' }} onClick={() => up((l) => l.agenda.push({ id: uid(), min: 5, name: '', what: '' }))}><Icon d="plus" size={14} />Add step</button>
-        </section>
+        <AgendaEditor unit={unit} code={it.code} period={period} />
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32 }} class="rg">
           {listEditor('materials', 'Materials', null, 'Add material')}
@@ -94,5 +73,35 @@ export function LessonView({ s, unit }) {
         </section>
       </div>
     </div>
+  );
+}
+
+// The agenda: steps with minutes that add up against the class period. Used here and on the board.
+export function AgendaEditor({ unit, code, period, compact }) {
+  const L = unit.lessons[code]; if (!L) return null;
+  const total = L.agenda.reduce((a, r) => a + (+r.min || 0), 0);
+  const up = (fn) => updUnit((u) => fn(u.lessons[code], u), { undoable: true });
+  return (
+    <section class={'agenda' + (compact ? ' compact' : '')} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline' }}>
+        <h2 class="h2" style={{ flex: 1 }}>Agenda</h2>
+        <span style={{ fontSize: 13, color: total > period ? 'var(--O)' : 'var(--muted)', fontWeight: total > period ? 600 : 400 }}>{total} of {period} min{total > period ? ', over by ' + (total - period) : ''}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 4 }} aria-hidden="true">
+        {L.agenda.map((r, i) => <span key={r.id} style={{ flex: Math.max(1, +r.min || 1), height: 6, borderRadius: 3, background: i === L.main ? 'var(--acc)' : 'var(--off)' }} />)}
+      </div>
+      <div class="rows">
+        {L.agenda.map((r, i) => (
+          <div key={r.id} class="rowline" style={{ alignItems: 'center' }}>
+            <input type="number" min="0" value={r.min} aria-label={'Minutes for ' + r.name} onChange={(e) => up((l) => { l.agenda[i].min = +e.currentTarget.value || 0; })} style={{ width: 56, border: 'none', background: 'transparent', fontSize: 22, fontWeight: 300, padding: 0 }} />
+            <Field value={r.name} ph="Step" label="Step name" onChange={(v) => up((l) => { l.agenda[i].name = v; })} style={{ width: 120, fontWeight: 600, fontSize: 14 }} />
+            <Field value={r.what} ph="What happens" label={'What happens in ' + r.name} onChange={(v) => up((l) => { l.agenda[i].what = v; })} style={{ flex: 1, fontSize: 14, color: 'var(--soft)' }} />
+            <button class="ib sm noprint" aria-label={(i === L.main ? 'Main activity: ' : 'Make main activity: ') + r.name} aria-pressed={String(i === L.main)} onClick={() => up((l) => { l.main = i; })}><span class="dot" style={{ margin: 0, background: i === L.main ? 'var(--acc)' : 'var(--off)' }} /></button>
+            <button class="ib sm noprint" aria-label={'Remove ' + r.name} onClick={() => { up((l) => { l.agenda.splice(i, 1); if (l.main >= l.agenda.length) l.main = 0; }); toast('Step removed', { label: 'Undo', run: undo }); }}><Icon d="x" size={14} /></button>
+          </div>
+        ))}
+      </div>
+      <button class="btn ghost sm noprint" style={{ alignSelf: 'flex-start' }} onClick={() => up((l) => l.agenda.push({ id: uid(), min: 5, name: '', what: '' }))}><Icon d="plus" size={14} />Add step</button>
+    </section>
   );
 }

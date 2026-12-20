@@ -23,6 +23,12 @@ Close to launch. One rule throughout: only what you're using is on screen.
 - A unit opens to its lessons, with a Lessons / Plan switch for the UbD stages.
 - The notebook's Pencil tray folds to the tool in hand; the arrow opens the rest.
 
+**Board and plan, together** (5.0.3)
+- Plan with prompts: four short questions build the unit. You give the understanding, the question students wonder about, the task, and how many lessons and minutes; it fills the goal cards and a lesson arc (storyline, 5E, design or backward design) with timed agendas. New units start here. Lessons you've edited are kept if you run it again.
+- The board's + adds a lesson, card, sticky note or photo where you're looking, in one tap.
+- Select a lesson on the board to set its days and agenda minutes right there.
+- Plan lists lessons in board order and can add lessons or run the prompts; both pages share one way of adding a lesson.
+
 **Polish and security** (5.0.2)
 - Unit covers have a dark version: light ink on charcoal, same colours.
 - The New button on Today is the Greenbound pen.

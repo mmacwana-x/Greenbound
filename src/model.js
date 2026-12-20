@@ -39,9 +39,59 @@ export function blankUnit(kind, num, course, title) {
     start: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`,
     weeks: 2, noSchool: [], ptDays: 2, items, links: [['G1', 'Q1'], ['Q1', 'U1'], ['Q1', 'PT']], ink: [], stickies: [], images: [], sources: [], cam: { x: 0, y: 0, z: 1 },
     plan: { goal: '', transfer: '', understanding: '', question: '', knowledge: '', skills: '', criteria: '', task: '', other: '' }, lessons,
-    board: { ideas: [], questions: [], figured: [] }
+    board: { ideas: [], questions: [], figured: [] }, fresh: true
   };
 }
+
+// One way to add a lesson, used by the board, the plan and the prompts: next code, end of the lessons row.
+export function addLesson(u, title = 'New lesson') {
+  const code = 'L' + (Math.max(0, ...u.items.filter((i) => /^L\d+$/.test(i.code)).map((i) => +i.code.slice(1))) + 1);
+  const x = Math.max(-130, ...u.items.filter((i) => i.stage === 3).map((i) => i.x)) + 130;
+  u.items.push(card(code, 3, x, 488, 120, title)); u.lessons[code] = blankLesson();
+  return code;
+}
+
+// Plan with prompts. Lesson arcs from the research the app is built on: NGSS storylines (Reiser et al.),
+// the 5E model (Bybee), engineering design, and backward design (Wiggins & McTighe).
+export const ARCS = {
+  storyline: ['Storyline', [['Anchor phenomenon', (a) => `Notice and wonder about: ${a.question}`], ['Investigate', () => 'Investigate one piece of the question and record evidence'], ['Make sense', (a) => `Build a class model that explains: ${a.question}`], ['Apply', (a) => `Use the model on: ${a.task}`]]],
+  '5e': ['5E', [['Engage', (a) => `Hook: ${a.question}`], ['Explore', () => 'Hands-on exploration in small groups'], ['Explain', (a) => `Name the idea: ${a.understanding}`], ['Elaborate', () => 'Use the idea in a new case'], ['Evaluate', (a) => `Show it: ${a.task}`]]],
+  design: ['Design', [['Define the problem', (a) => `Frame the problem: ${a.question}`], ['Develop ideas', () => 'Sketch and compare solutions'], ['Build and test', () => 'Build a prototype and test it'], ['Optimize', (a) => `Improve the design for: ${a.task}`]]],
+  ubd: ['Backward design', [['Hook', (a) => `Open with: ${a.question}`], ['Build knowledge', () => 'Teach and model the key ideas'], ['Practice', () => 'Guided, then independent practice'], ['Transfer', (a) => `Apply on your own: ${a.task}`]]]
+};
+const plainHtml = (t) => (t ? '<p>' + String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) + '</p>' : '');
+// Each lesson follows Rosenshine's daily arc: review, the main task, make sense together, check.
+function agendaFor(main, a, period) {
+  const r5 = (m) => Math.max(5, Math.round(m / 5) * 5);
+  const warm = r5(period * 0.1), talk = r5(period * 0.25), exit = r5(period * 0.1);
+  return [
+    { id: uid(), min: warm, name: 'Do now', what: 'Recall what we figured out last time' },
+    { id: uid(), min: Math.max(5, period - warm - talk - exit), name: 'Main', what: main },
+    { id: uid(), min: talk, name: 'Make sense', what: a.question ? `How does this help explain: ${a.question}` : 'Share what we noticed' },
+    { id: uid(), min: exit, name: 'Exit ticket', what: a.understanding ? `In one sentence: ${a.understanding}` : 'One thing I learned, one question' }
+  ];
+}
+export function fillFromPrompts(u, a) {
+  const n = Math.max(1, Math.min(20, a.count | 0)), period = Math.max(15, a.period | 0 || 50);
+  const phases = (ARCS[a.arc] || ARCS.storyline)[1];
+  const set = (code, k, v) => { const it = u.items.find((i) => i.code === code); if (it && v) it.title = v.slice(0, 90); };
+  Object.assign(u.plan, { understanding: plainHtml(a.understanding) || u.plan.understanding, question: plainHtml(a.question) || u.plan.question, task: plainHtml(a.task) || u.plan.task });
+  set('U1', 'title', a.understanding); set('Q1', 'title', a.question); set('PT', 'title', a.task);
+  // Lessons you've planned stay; empty ones, and ones the prompts made that you haven't touched, make room.
+  const untouched = (L) => !L || !L.agenda.length || (L.auto && L.auto === JSON.stringify(L.agenda));
+  const empty = u.items.filter((i) => i.stage === 3 && untouched(u.lessons[i.code])).map((i) => i.code);
+  u.items = u.items.filter((i) => !empty.includes(i.code)); empty.forEach((c) => delete u.lessons[c]);
+  const seen = {};
+  for (let k = 0; k < n; k++) {
+    const [name, what] = phases[n === 1 ? 0 : Math.round((k * (phases.length - 1)) / (n - 1))];
+    seen[name] = (seen[name] || 0) + 1;
+    const code = addLesson(u, seen[name] > 1 ? `${name} ${seen[name]}` : name);
+    const L = u.lessons[code]; L.agenda = agendaFor(what(a), a, period); L.main = 1; L.auto = JSON.stringify(L.agenda);
+  }
+  u.weeks = Math.max(u.weeks || 1, Math.ceil((n + (u.ptDays || 0)) / 5));
+  delete u.fresh;
+}
+
 
 // Note templates. {date} is filled in when the note is made.
 export const NOTE_TEMPLATES = [
