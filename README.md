@@ -23,6 +23,12 @@ Close to launch. One rule throughout: only what you're using is on screen.
 - A unit opens to its lessons, with a Lessons / Plan switch for the UbD stages.
 - The notebook's Pencil tray folds to the tool in hand; the arrow opens the rest.
 
+**Google Slides** (5.0.1)
+- In Slides, Use Google Slides links a lesson to a Google Slides deck. Teach and Present then play it in Google's own player, keeping transitions, animations, video and links.
+- Open in Google Slides switches to Google's full presenting mode, with speaker notes, presenter view and audience Q&A.
+- The deck must be shared as Anyone with the link, or published to the web. Only docs.google.com deck links are accepted.
+- Today's heading is now just the date.
+
 **Fixed**
 - The handwriting, code and Atkinson Hyperlegible fonts load again (Beta 4 had broken their loading).
 

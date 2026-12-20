@@ -1,7 +1,34 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ui, updUnit } from '../store.js';
-import { Icon } from '../ui.jsx';
+import { Icon, Dialog, toast } from '../ui.jsx';
 import { lessonItems, text } from '../util.js';
+
+// Google Slides: only a deck id from a docs.google.com link is kept, and every address is rebuilt from it,
+// so nothing but Google's own player can load in the frame.
+export function gslides(link) {
+  const m = /^https:\/\/docs\.google\.com\/presentation\/d\/(e\/)?([\w-]{20,})/.exec(String(link || '').trim());
+  return m ? { id: m[2], pub: !!m[1] } : null;
+}
+const GS = (g) => `https://docs.google.com/presentation/d/${g.pub ? 'e/' : ''}${g.id}`;
+const gsEmbed = (g) => `${GS(g)}/embed?start=false&loop=false&delayms=60000&rm=minimal`;
+const gsPresent = (g) => (g.pub ? `${GS(g)}/pub?start=true` : `${GS(g)}/present`);
+
+function LinkDeck({ unit, code, onClose }) {
+  const [v, setV] = useState('');
+  const ok = gslides(v);
+  const save = () => { if (!ok) return; updUnit((u) => { u.lessons[code].gslides = ok; }, { undoable: true }); toast('Google Slides linked'); onClose(); };
+  return (
+    <Dialog title="Google Slides" onClose={onClose} width={460}>
+      <form onSubmit={(e) => { e.preventDefault(); save(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label class="label" for="gs-link">Link to the deck</label>
+        <input id="gs-link" class="input" type="url" inputMode="url" autoComplete="off" placeholder="https://docs.google.com/presentation/d/…" value={v} onInput={(e) => setV(e.currentTarget.value)} ref={(el) => el && !el.dataset.f && (el.dataset.f = 1, el.focus())} />
+        {v && !ok && <span class="note" style={{ color: 'var(--error)' }}>That isn’t a Google Slides link. Copy it from the deck’s address bar or Share.</span>}
+        <span class="note">For it to show here, set the deck to Share › Anyone with the link, or File › Share › Publish to web.</span>
+        <button class="btn" disabled={!ok}>Link deck</button>
+      </form>
+    </Dialog>
+  );
+}
 
 // Slides are built from the lesson itself, so editing the lesson updates the deck.
 export function slidesFor(unit, code) {
@@ -34,6 +61,7 @@ function Slide({ sl, scale = 1 }) {
 
 export function SlidesView({ s, unit, setPresent }) {
   const items = lessonItems(unit);
+  const [linking, setLinking] = useState(null);
   return (
     <div class="scroll">
       <div class="page" style={{ maxWidth: 900, gap: 24 }}>
@@ -42,30 +70,33 @@ export function SlidesView({ s, unit, setPresent }) {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 20 }}>
           {items.map((it) => {
-            const deck = slidesFor(unit, it.code);
+            const deck = slidesFor(unit, it.code), g = unit.lessons[it.code]?.gslides;
             return (
               <div key={it.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <button onClick={() => setPresent({ kind: 'slides', code: it.code, i: 0 })} aria-label={`Present ${it.title}, ${deck.length} slides`} style={{ position: 'relative', aspectRatio: '16 / 9', border: '1px solid var(--rule)', borderRadius: 16, overflow: 'hidden', padding: 0, background: 'var(--bg)' }}>
-                  {deck[0] && <Slide sl={deck[0]} scale={0.38} />}
+                <button onClick={() => setPresent({ kind: 'slides', code: it.code, i: 0 })} aria-label={g ? `Present ${it.title}, Google Slides` : `Present ${it.title}, ${deck.length} slides`} style={{ position: 'relative', aspectRatio: '16 / 9', border: '1px solid var(--rule)', borderRadius: 16, overflow: 'hidden', padding: 0, background: 'var(--bg)' }}>
+                  {g ? <span class="gs-tile"><Icon d="slides" size={28} /><span>Google Slides</span></span> : deck[0] && <Slide sl={deck[0]} scale={0.38} />}
                   <span class="glass" style={{ position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon d="play" size={16} fill /></span>
                 </button>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                   <span class="mono muted" style={{ fontSize: 12 }}>{it.code}</span>
                   <button style={{ border: 'none', background: 'transparent', padding: 0, fontWeight: 600, textAlign: 'left', flex: 1 }} onClick={() => ui({ view: 'lesson', sel: it.code })}>{it.title}</button>
-                  <span class="muted" style={{ fontSize: 13 }}>{deck.length} slides</span>
+                  {g ? <button class="linkish" onClick={() => updUnit((u) => { delete u.lessons[it.code].gslides; }, { undoable: true })}>Unlink</button>
+                    : <button class="linkish" onClick={() => setLinking(it.code)}>Use Google Slides</button>}
                 </div>
               </div>
             );
           })}
         </div>
       </div>
+      {linking && <LinkDeck unit={unit} code={linking} onClose={() => setLinking(null)} />}
     </div>
   );
 }
 
 export function Presenter({ unit, present, setPresent }) {
   const close = () => setPresent(null);
-  const deck = present.kind === 'slides' ? slidesFor(unit, present.code) : null;
+  const g = present.kind === 'slides' ? unit.lessons[present.code]?.gslides : null;
+  const deck = present.kind === 'slides' && !g ? slidesFor(unit, present.code) : null;
   const [i, setI] = useState(present.i || 0);
   const [dir, setDir] = useState(1);
   const sw = useRef(null);
@@ -76,7 +107,12 @@ export function Presenter({ unit, present, setPresent }) {
   }, [deck?.length]);
   return (
     <div role="dialog" aria-modal="true" aria-label={deck ? 'Presenting slides' : 'Question board'} class="fade-in" style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'var(--bg)', color: 'var(--text)' }}>
-      {deck ? (
+      {g ? (
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', background: '#000' }}>
+          <iframe title="Google Slides" src={gsEmbed(g)} allow="fullscreen; autoplay" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" style={{ flex: 1, width: '100%', border: 0 }} />
+          <a class="btn" href={gsPresent(g)} target="_blank" rel="noopener noreferrer" style={{ position: 'absolute', left: 20, top: 20, zIndex: 2 }}><Icon d="share" size={16} />Open in Google Slides</a>
+        </div>
+      ) : deck ? (
         <div class="slide-stage" style={{ '--sd': dir }}
           onPointerDown={(e) => { sw.current = { x: e.clientX, t: Date.now() }; }}
           onPointerUp={(e) => {

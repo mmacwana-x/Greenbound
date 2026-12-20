@@ -386,7 +386,7 @@ export function HomeView({ s, setModal, setPresent }) {
     <div class={'home2' + (edit ? ' editing' : '')}>
       <div class="wcol">
         <div class="wcol-bar">
-          <h1 class="today-title">Today<span>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></h1>
+          <h1 class="today-title">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
           <div style={{ position: 'relative' }}>
             <button class="ib tinted" aria-label="New note or capture" title="New" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><Icon d="plus" size={20} /></button>
             {menu && <Menu label="New" onClose={() => setMenu(false)} style={{ top: 52, left: 0 }} items={[
