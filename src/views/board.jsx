@@ -227,7 +227,7 @@ export function BoardView({ s, unit, setModal, upd }) {
     const st = strokeRef.current;
     if (st && !st.erase && !st.laser && st.pts.length > 1) {
       const hl = st.tool === 'hl', r1 = (v) => Math.round(v * 10) / 10;
-      updUnit((u) => u.ink.push({ id: uid(), tool: st.tool, color: hl ? pen.hlColor : pen.color, w: hl ? pen.hlSize : pen.size, st: pen.stability, p: !!st.p && pen.pressure,
+      updUnit((u) => u.ink.push({ id: uid(), tool: st.tool, color: hl ? pen.hlColor : pen.color, w: hl ? pen.hlSize : pen.size, st: pen.stability, p: !!st.p && !!pen.pressureOn, pv: !!pen.pressureOn,
         ...(st.shape ? { shape: st.shape } : {}), ...(st.rec ? { rec: st.rec, t: st.t } : {}),
         pts: st.pts.map(([x, y, pr]) => (pr == null ? [r1(x), r1(y)] : [r1(x), r1(y), pr])) }), { undoable: true });
     }
@@ -503,7 +503,7 @@ export function BoardView({ s, unit, setModal, upd }) {
         <svg class="ink-layer" aria-hidden="true">
           <TapeDefs />
           <g transform={`translate(${cam.x} ${cam.y}) scale(${cam.z})`}>
-            {[...ink, ...(stroke && stroke.pts ? [{ id: 'live', tool: stroke.tool, color: stroke.tool === 'hl' ? pen.hlColor : pen.color, w: stroke.tool === 'hl' ? pen.hlSize : pen.size, st: pen.stability, p: !!stroke.p && pen.pressure, pts: stroke.pts, shape: stroke.shape }] : [])].map((k0) => {
+            {[...ink, ...(stroke && stroke.pts ? [{ id: 'live', tool: stroke.tool, color: stroke.tool === 'hl' ? pen.hlColor : pen.color, w: stroke.tool === 'hl' ? pen.hlSize : pen.size, st: pen.stability, p: !!stroke.p && !!pen.pressureOn, pv: !!pen.pressureOn, pts: stroke.pts, shape: stroke.shape }] : [])].map((k0) => {
               const k = liveInk(k0);
               const o = off('ink', k.id); const on = has('ink', k.id); const d = inkPath(k, k.id === 'live' && !k.shape);
               return (
@@ -571,7 +571,7 @@ export function PenSettings({ kind, pen, setPen, onClose }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   const colors = hl ? HL_COLORS : PEN_COLORS;
   const cur = hl ? pen.hlColor : pen.color, size = hl ? pen.hlSize : pen.size;
-  const sample = { id: 'sample', tool: kind, color: cur, w: size, st: pen.stability, p: !hl && pen.pressure, pts: Array.from({ length: 40 }, (_, i) => [12 + i * 5.6, 28 + Math.sin(i / 6) * 12, hl ? 0.5 : 0.25 + 0.65 * Math.sin((i / 39) * Math.PI)]) };
+  const sample = { id: 'sample', tool: kind, color: cur, w: size, st: pen.stability, p: !hl && !!pen.pressureOn, pv: !!pen.pressureOn, pts: Array.from({ length: 40 }, (_, i) => [12 + i * 5.6, 28 + Math.sin(i / 6) * 12, hl ? 0.5 : 0.25 + 0.65 * Math.sin((i / 39) * Math.PI)]) };
   return (
     <div class="float glass pen-pop pop-in" role="dialog" aria-label={hl ? 'Highlighter settings' : 'Pen settings'}>
       <svg class="pen-sample" viewBox="0 0 248 56" aria-hidden="true"><path d={inkPath(sample, true)} fill={inkColor(sample)} fill-opacity={hl ? 0.4 : 1} /></svg>
@@ -581,7 +581,7 @@ export function PenSettings({ kind, pen, setPen, onClose }) {
       <div class="slider-row"><span>Thickness</span><Slider key={hl ? 'h' : 'p'} min={hl ? 8 : 1} max={hl ? 36 : 14} step={0.5} value={size} every={50} onChange={(v) => setPen(hl ? { hlSize: v } : { size: v })} label="Thickness" /></div>
       {!hl && <>
         <div class="slider-row"><span>Stability</span><Slider min={0} max={0.9} step={0.05} value={pen.stability} every={50} onChange={(v) => setPen({ stability: v })} label="Stability" format={(v) => Math.round(v * 100)} /></div>
-        <label class="slider-row"><span>Pressure</span><span style={{ flex: 1 }} /><button class="switch" role="switch" aria-checked={String(pen.pressure)} aria-label="Pressure changes thickness" onClick={() => setPen({ pressure: !pen.pressure })}><span /></button></label>
+        <label class="slider-row"><span>Pressure</span><span style={{ flex: 1 }} /><button class="switch" role="switch" aria-checked={String(!!pen.pressureOn)} aria-label="Pressure changes thickness" onClick={() => setPen({ pressureOn: !pen.pressureOn })}><span /></button></label>
       </>}
       {!hl && <p class="muted" style={{ fontSize: 12, margin: 0 }}>Draw a shape and hold to snap it clean.</p>}
     </div>

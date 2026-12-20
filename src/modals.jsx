@@ -82,11 +82,11 @@ function Settings({ s, modal, close, setModal }) {
                 {[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(st.theme === k)} onClick={() => setS({ theme: k })}>{n}</button>)}
               </div>
               <section class="set-group">
-                <span class="label">Palette</span>
-                <div class="choice-grid" role="radiogroup" aria-label="Color palette">
+                <span class="label">Sidebar</span>
+                <div class="choice-grid" role="radiogroup" aria-label="Sidebar color">
                   {Object.entries(PALETTES).map(([k, P]) => (
                     <Choice key={k} on={st.palette === k} onClick={() => setS({ palette: k })}>
-                      <span style={{ display: 'flex', gap: 4 }} aria-hidden="true">{P.sw.map((c) => <span key={c} style={{ width: 16, height: 16, borderRadius: '50%', background: c }} />)}</span>
+                      <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 6, background: P.sw[0], boxShadow: 'inset 0 0 0 1px rgba(128,128,128,.3)' }} />
                       <span style={{ fontWeight: 600 }}>{P.name}</span>
                     </Choice>
                   ))}
@@ -114,7 +114,7 @@ function Settings({ s, modal, close, setModal }) {
               <Row name="Drawing on the board" note={pen.finger === 'off' ? 'Only Apple Pencil draws. Fingers pan and zoom.' : pen.finger === 'on' ? 'Pencil and finger both draw. Use two fingers to pan.' : 'Pencil only, once Greenbound sees your Pencil.'}>
                 <div class="seg" role="radiogroup" aria-label="What draws">{[['auto', 'Automatic'], ['off', 'Pencil only'], ['on', 'Finger too']].map(([k, n]) => <button key={k} role="radio" aria-checked={String(pen.finger === k)} onClick={() => setPen({ finger: k })}>{n}</button>)}</div>
               </Row>
-              <Row name="Pressure" note="Press harder for a thicker line."><Switch on={pen.pressure} onChange={(v) => setPen({ pressure: v })} label="Pressure" /></Row>
+              <Row name="Pressure" note="Off keeps every stroke even."><Switch on={!!pen.pressureOn} onChange={(v) => setPen({ pressureOn: v })} label="Pressure" /></Row>
               <Row name="Thickness" note="Pen size on the board."><Slider min={1} max={14} step={0.5} value={pen.size} onChange={(v) => setPen({ size: v })} label="Pen thickness" style={{ width: 240 }} /></Row>
               <Row name="Stability" note="Smooths shaky lines. Higher feels steadier, lower follows exactly."><Slider min={0} max={0.9} step={0.05} value={pen.stability} onChange={(v) => setPen({ stability: v })} label="Stability" format={(v) => Math.round(v * 100)} style={{ width: 240 }} /></Row>
               <Row name="Scribble" note="Write with Pencil in any text field. Turn it on in iPad Settings › Apple Pencil." />

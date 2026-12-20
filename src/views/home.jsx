@@ -406,10 +406,10 @@ function UnitCard({ u, edit }) {
   );
 }
 
-export function Splash({ leaving }) {
+export function Splash({ leaving, dark }) {
   return (
     <div class={'splash' + (leaving ? ' out' : '')} aria-hidden="true">
-      <svg width="88" height="88" viewBox="0 0 24 24" class="splash-pen"><g transform="rotate(45 12 12)"><rect x="10" y="1.5" width="4" height="15" rx="2" fill="var(--ink)" /><rect x="9.6" y="1" width="4.8" height="3.2" rx="1.6" fill="var(--text)" /><rect x="13.6" y="2.6" width="1.3" height="7" rx="0.65" fill="var(--text)" /><path d="M10.2 16.4h3.6L12 21.6z" fill="var(--text)" /></g></svg>
+      <img src={dark ? './brand/greenbound-mark-paper.svg' : './brand/greenbound-mark.svg'} width="88" height="88" alt="" class="splash-pen" />
       <svg width="220" height="24" viewBox="0 0 220 24" class="splash-line"><path d="M4 14c30-10 50 8 80 0s50-10 80 0 40 4 52-2" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" /></svg>
       <span class="splash-word">Greenbound</span>
     </div>

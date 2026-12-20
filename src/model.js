@@ -7,7 +7,7 @@ export const STAGES = ['', 'Desired results', 'Evidence', 'Learning plan'];
 export const KIND = { G1: 'Goal', Q1: 'Driving question', U1: 'Understanding', T1: 'Transfer goal', 'K·S': 'Knowledge and skills', EC: 'Grading criteria', PT: 'Performance task', OE: 'Other evidence' };
 export const kindOf = (code) => KIND[code] || (/^L\d+$/.test(code) ? 'Lesson ' + code.slice(1) : 'Card');
 
-const SETTINGS = { theme: 'system', palette: 'greenbound', uiFont: 'inter', docFont: 'inter', scale: 0, hc: false, lefty: false, motion: false, ubd: true, fw: { ngss: true, steels: true, math: false, ela: false, c3: false, iste: false }, claudeOn: true, claudeUrl: '', period: 50, name: '', lock: null };
+const SETTINGS = { theme: 'system', palette: 'forest', uiFont: 'inter', docFont: 'inter', scale: 0, hc: false, lefty: false, motion: false, ubd: true, fw: { ngss: true, steels: true, math: false, ela: false, c3: false, iste: false }, claudeOn: true, claudeUrl: '', period: 50, name: '', lock: null };
 
 export function freshState() {
   return {

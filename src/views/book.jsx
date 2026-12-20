@@ -98,6 +98,10 @@ function BookInner({ s, setModal, book }) {
   const objOf = (pg, k) => { const [t, id] = split(k); return (t === 'ink' ? pg.ink : t === 'img' ? pg.images : t === 'text' ? pg.texts : t === 'tape' ? pg.tapes : []).find((o) => o.id === id); };
   const hitTape = (pg, [x, y]) => [...(pg.tapes || [])].reverse().find((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h);
 
+  // While the Pencil is down the page holds still, whatever Safari decides about scrolling.
+  const lockScroll = (on) => { const el = scroller.current; if (!el) return; el.style.overflow = on ? 'hidden' : ''; el.style.touchAction = on ? 'none' : ''; };
+  const pageRect = (i, fallback) => scroller.current?.querySelector(`[data-page="${i}"]`)?.getBoundingClientRect() || fallback;
+
   /* ----- pointer handling, page by page ----- */
   const onDown = (e) => {
     if (e.button === 2) return;
@@ -110,6 +114,7 @@ function BookInner({ s, setModal, book }) {
     if (tool === 'laser') { if (!drawy) return; e.currentTarget.setPointerCapture?.(e.pointerId); laser.add([i, ...p]); setStroke({ laser: true, page: i, r }); return; }
     if (!drawy && tool !== 'select') return; // a finger scrolls the page
     e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (tool !== 'select') lockScroll(true);
     const inSel = sel.page === i && sel.keys.size && selBox(pg, sel.keys);
     if ((tool === 'select' || tool === 'lasso') && inSel && p[0] >= inSel.x - 10 && p[0] <= inSel.x + inSel.w + 10 && p[1] >= inSel.y - 10 && p[1] <= inSel.y + inSel.h + 10 && ![...sel.keys].some((k) => objOf(pg, k)?.locked)) { setDrag({ page: i, start: p, dx: 0, dy: 0, r }); return; }
     if (tool === 'erase') { eraseFirst.current = true; eraseAt(i, p); setStroke({ erase: true, page: i, r }); return; }
@@ -133,13 +138,13 @@ function BookInner({ s, setModal, book }) {
     if (e.pointerType === 'pen' && !e.buttons && (tool === 'pen' || tool === 'hl' || tool === 'erase')) { const at = pageAt(e); setHover(at ? [at.i, ...at.p] : null); }
     if (e.pointerType === 'touch' && fingers.current.size >= 2) return;
     if (!st && !lasso && !tapeDraft && !drag) return;
-    const base = (st || lasso || tapeDraft || drag).r; const p = [(e.clientX - base.left) / zoom, (e.clientY - base.top) / zoom];
+    const cur0 = st || lasso || tapeDraft || drag; const base = pageRect(cur0.page, cur0.r); const p = [(e.clientX - base.left) / zoom, (e.clientY - base.top) / zoom];
     if (st?.laser) { laser.add([st.page, ...p]); return; }
     if (st?.erase) { eraseAt(st.page, p); return; }
     if (st) {
       if (st.shape) return;
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      setStroke((x) => { const out = [...x.pts]; let last = out[out.length - 1]; for (const ev of evs) { const q = ptOf(ev, x.r); if (Math.hypot(q[0] - last[0], q[1] - last[1]) * zoom >= 0.8) { out.push(q); last = q; } } return { ...x, pts: out }; });
+      setStroke((x) => { const out = [...x.pts]; let last = out[out.length - 1]; for (const ev of evs) { const q = ptOf(ev, base); if (Math.hypot(q[0] - last[0], q[1] - last[1]) * zoom >= 0.8) { out.push(q); last = q; } } return { ...x, pts: out }; });
       clearTimeout(shapeT.current);
       shapeT.current = setTimeout(() => { const c = strokeRef.current; if (!c || c.shape || c.tool !== 'pen' || c.pts.length < 6) return; const sh = recognizeShape(c.pts); if (sh) setStroke({ ...c, pts: sh.pts, shape: sh.kind, p: false }); }, 480);
       return;
@@ -151,6 +156,7 @@ function BookInner({ s, setModal, book }) {
   };
   const onUp = (e) => {
     clearTimeout(shapeT.current);
+    if (e.pointerType !== 'touch' || fingers.current.size <= 1) lockScroll(false);
     if (e.pointerType === 'touch') {
       fingers.current.delete(e.pointerId);
       if (tapT.current && fingers.current.size === 0) { const T = tapT.current; tapT.current = null; if (performance.now() - T.t < 320) { if (T.n >= 3) { if (canRedo()) { redo(); toast('Redone'); } } else if (canUndo()) { undo(); toast('Undone'); } } return; }
@@ -158,7 +164,7 @@ function BookInner({ s, setModal, book }) {
     const st = strokeRef.current;
     if (st && st.pts && st.pts.length > 1) {
       const hl = st.tool === 'hl', r1 = (v) => Math.round(v * 10) / 10;
-      updPage(st.page, (g) => g.ink.push({ id: uid(), tool: st.tool, color: hl ? pen.hlColor : pen.color, w: hl ? pen.hlSize : pen.size, st: pen.stability, p: !!st.p && pen.pressure, ...(st.shape ? { shape: st.shape } : {}), ...(st.rec ? { rec: st.rec, t: st.t } : {}), pts: st.pts.map(([x, y, pr]) => (pr == null ? [r1(x), r1(y)] : [r1(x), r1(y), pr])) }), { undoable: true });
+      updPage(st.page, (g) => g.ink.push({ id: uid(), tool: st.tool, color: hl ? pen.hlColor : pen.color, w: hl ? pen.hlSize : pen.size, st: pen.stability, p: !!st.p && !!pen.pressureOn, pv: !!pen.pressureOn, ...(st.shape ? { shape: st.shape } : {}), ...(st.rec ? { rec: st.rec, t: st.t } : {}), pts: st.pts.map(([x, y, pr]) => (pr == null ? [r1(x), r1(y)] : [r1(x), r1(y), pr])) }), { undoable: true });
     }
     setStroke(null);
     if (tapeDraft) {
@@ -253,7 +259,7 @@ function BookInner({ s, setModal, book }) {
   const marks = book.bookmarks || [];
   const recs = book.recordings || [];
   const dragOff = (i, k) => (drag && !drag.scale && drag.page === i && sel.keys.has(k) ? [drag.dx, drag.dy] : [0, 0]);
-  const live = stroke && stroke.pts ? { id: 'live', tool: stroke.tool, color: stroke.tool === 'hl' ? pen.hlColor : pen.color, w: stroke.tool === 'hl' ? pen.hlSize : pen.size, st: pen.stability, p: !!stroke.p && pen.pressure, pts: stroke.pts, shape: stroke.shape } : null;
+  const live = stroke && stroke.pts ? { id: 'live', tool: stroke.tool, color: stroke.tool === 'hl' ? pen.hlColor : pen.color, w: stroke.tool === 'hl' ? pen.hlSize : pen.size, st: pen.stability, p: !!stroke.p && !!pen.pressureOn, pv: !!pen.pressureOn, pts: stroke.pts, shape: stroke.shape } : null;
 
   return (
     <div class="book">

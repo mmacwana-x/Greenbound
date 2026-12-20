@@ -21,7 +21,7 @@ export function PlanView({ s, unit }) {
           </div>
           {STAGE_ROWS.map(([n, name, rows]) => (
             <section key={n} style={{ display: 'grid', gridTemplateColumns: '48px 1fr', gap: '0 0', borderTop: '1px solid var(--rule)', paddingTop: 20 }}>
-              <span style={{ fontSize: 32, fontWeight: 300, color: 'var(--muted)', lineHeight: 1 }}>{n}</span>
+              <span style={{ fontSize: 28, fontWeight: 700, color: 'var(--tint)', lineHeight: '34px' }}>{n}</span>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <h2 class="h2">{name}</h2>
                 {rows.map(([k, label, ph]) => (

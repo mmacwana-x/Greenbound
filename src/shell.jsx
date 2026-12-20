@@ -33,7 +33,7 @@ import { providerName, syncNow } from './sync.js';
 
 const VIEWS = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['notes', 'Notes', 'notebook'], ['map', 'Board', 'map'], ['doc', 'Plan', 'doc'], ['lesson', 'Lesson', 'clock'], ['cal', 'Pacing', 'pacing'], ['slides', 'Slides', 'slides']];
 const UNIT_VIEWS = ['map', 'doc', 'lesson', 'cal', 'slides'];
-const FONTS = { inter: "'Inter Tight', -apple-system, system-ui, sans-serif", atkinson: "'Atkinson Hyperlegible', -apple-system, sans-serif", serif: "ui-serif, 'New York', 'Iowan Old Style', Georgia, serif", mono: "'JetBrains Mono', ui-monospace, monospace" };
+const FONTS = { inter: "Inter, -apple-system, 'SF Pro Text', system-ui, sans-serif", atkinson: "'Atkinson Hyperlegible', -apple-system, sans-serif", serif: "ui-serif, 'New York', 'Iowan Old Style', Georgia, serif", mono: "'JetBrains Mono', ui-monospace, monospace" };
 export { FONTS };
 
 export function App() {
@@ -123,7 +123,7 @@ export function App() {
       {pop && <Popover {...ctx} pop={pop} />}
       {modal && <Modals {...ctx} modal={modal} />}
       {present && <Presenter {...ctx} present={present} />}
-      {boot !== 'done' && <Splash leaving={boot === 'leaving'} />}
+      {boot !== 'done' && <Splash leaving={boot === 'leaving'} dark={dark} />}
       <ContextHost />
       <Toast />
     </div>
@@ -242,6 +242,9 @@ function TabBar({ view }) {
   );
 }
 
+// The Greenbound pen mark and name, in paper on the sidebar colour.
+const Lockup = () => <div class="brand-lockup"><img src="./brand/greenbound-mark-paper.svg" alt="" />Greenbound</div>;
+
 function RailFoot({ s, setModal }) {
   const name = s.settings.name || 'Me';
   const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -255,9 +258,9 @@ function RailFoot({ s, setModal }) {
 }
 
 function Rail({ s, unit, setModal }) {
-  if (s.ui.view === 'notes') return <aside class="rail" aria-label="Notebooks"><NotesRail s={s} /><RailFoot s={s} setModal={setModal} /></aside>;
+  if (s.ui.view === 'notes') return <aside class="rail" aria-label="Notebooks"><Lockup /><NotesRail s={s} /><RailFoot s={s} setModal={setModal} /></aside>;
   if (!unit) return (
-    <aside class="rail" aria-label="Unit outline">
+    <aside class="rail" aria-label="Unit outline"><Lockup />
       <div style={{ flex: 1, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <span style={{ fontWeight: 600 }}>No units yet</span>
         <span style={{ fontSize: 13, color: 'rgba(244,241,234,.84)', lineHeight: 1.45 }}>Start one to plan with the whiteboard, UbD plan, lessons and pacing.</span>
@@ -269,7 +272,7 @@ function Rail({ s, unit, setModal }) {
   const sel = s.ui.sel;
   const pick = (code, view) => ui(view ? { sel: code, view } : { sel: code, insp: true, ins: 'details' });
   return (
-    <aside class="rail" aria-label="Unit outline">
+    <aside class="rail" aria-label="Unit outline"><Lockup />
       <button class="unit" onClick={() => setModal({ kind: 'units' })} aria-label={`Unit ${unit.num}, ${unit.title}. Switch units`}>
         <span class="num">{unit.num}</span>
         <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{unit.title}</span><span class="sub">{unit.course}</span></span>

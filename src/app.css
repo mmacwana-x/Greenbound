@@ -1,13 +1,10 @@
-@import '@fontsource/inter-tight/latin-300.css';
-@import '@fontsource/inter-tight/latin-400.css';
-@import '@fontsource/inter-tight/latin-400-italic.css';
-@import '@fontsource/inter-tight/latin-500.css';
-@import '@fontsource/inter-tight/latin-600.css';
-@import '@fontsource/inter-tight/latin-700.css';
+@font-face { font-family: 'Inter'; src: url('./fonts/inter-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('./fonts/inter-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('./fonts/inter-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('./fonts/inter-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/jetbrains-mono/latin-400.css';
 @import '@fontsource/atkinson-hyperlegible/latin-400.css';
-@import '@fontsource/newsreader/latin-400.css';
 @import '@fontsource/newsreader/latin-500.css';
 @import '@fontsource/atkinson-hyperlegible/latin-700.css';
 
@@ -18,7 +15,7 @@
    Type: 34 page title, 20 section, 17 lead, 15 body, 13 meta, 12 caption. Headings 600, body 400.
    Space: multiples of 4. 32 between sections, 12 from a heading to its content, 16 inside cards, 20 inside panels.
    Tap targets 44pt. */
-:root { --r-sm: 10px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-2xl: 28px; }
+:root { --r-sm: 6px; --r-md: 12px; --r-lg: 20px; --r-xl: 20px; --r-2xl: 24px; }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 html.standalone, html.standalone body, html.standalone #app { height: var(--app-h, 100%); }
@@ -634,8 +631,8 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .w-clear-ico { width: 40px; height: 40px; border-radius: 50%; background: var(--tintSoft); color: var(--tint); display: flex; align-items: center; justify-content: center; }
 
 /* ---------- Beta 2.1: serif titles, brass for today ---------- */
-:root { --serif: ui-serif, 'New York', 'Newsreader', Georgia, serif; --today: #D4AE62; }
-.h1, .h2, .dialog .dh h2, .insp-head .h2, .settings-tabs h2, .home-top .h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.005em; }
+:root { --serif: Inter, -apple-system, 'SF Pro Display', system-ui, sans-serif; --today: var(--tint); }
+.h1, .h2, .dialog .dh h2, .insp-head .h2, .settings-tabs h2, .home-top .h1 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; }
 .w-date .big, .w-day.today .dow, .w-day.today .num { color: var(--today) !important; }
 .w-day.today { box-shadow: inset 0 0 0 2px var(--today) !important; }
 
@@ -682,7 +679,7 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .map-tools .sep { width: 1px; height: 20px; background: var(--rule); margin: 0 4px; }
 .map-card { position: absolute; left: 16px; right: 16px; bottom: 16px; max-width: 420px; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--shadow-float), 0 0 0 1px var(--rule); z-index: 3; }
 .mc-dot { width: 40px; height: 40px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--tintSoft); color: var(--tint); }
-.mc-dot.today { background: rgb(212 174 98 / .18); color: var(--today); }
+.mc-dot.today { background: var(--tintSoft); color: var(--today); }
 .mc-dot.unit { background: var(--cover); color: #F4F1EA; }
 .mc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .mc-title { font-family: var(--serif); font-size: 18px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -692,7 +689,7 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .graph-empty svg circle { fill: var(--card); stroke: var(--muted); stroke-width: 1.5; }
 .graph.moving .gl { shape-rendering: optimizeSpeed; }
 .graph.moving .gn text { text-rendering: optimizeSpeed; }
-.app.light { --today: #8A6418; }
+.app.light { --today: var(--tint); }
 .graph:focus { outline: none; }
 .graph:focus-visible { box-shadow: inset 0 0 0 3px var(--tint); }
 .graph:focus-visible .gn.sel .ring { stroke-width: 3; }
@@ -1037,3 +1034,30 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .book-page, .thumb-page, .paper-swatch, .lib-page { box-shadow: inset 0 0 0 1px rgba(128,128,128,.22), 0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.10); }
 .thumb.on .thumb-page { box-shadow: 0 0 0 2.5px var(--tint); }
 .paper-pick [aria-checked='true'] .paper-swatch { box-shadow: 0 0 0 2.5px var(--tint); }
+
+/* ================= Beta 4: the Greenbound design system ================= */
+/* Type: Apple's scale in Inter. 34 large title, 28 title 1, 22 title 2, 17 headline/body, 15 callout, 13 footnote, 12 caption */
+:root { --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
+  --shadow-float: 0 8px 24px rgba(22,22,22,0.12); }
+.app:not(.light) { --shadow-float: 0 8px 24px rgba(0,0,0,0.5); }
+body { font-size: 15px; letter-spacing: 0; }
+.h1 { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.02em; }
+.h1.display { font-size: 34px; }
+.h2 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.serif { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; }
+.big, .widget .big { font-weight: 700; letter-spacing: -0.03em; }
+.note, .m { font-size: 13px; }
+/* Surfaces: raised cards sit on a hairline, never a shadow */
+.widget { background: var(--panel); border: 1px solid var(--rule); border-radius: 20px; }
+.card, .rowline-card, .lib-cover, .fn-tile { box-shadow: none; }
+.lib-cover { background: var(--panel); border: 1px solid var(--rule); border-radius: 20px; }
+.lib-cover .lib-art { border-radius: 0; }
+.lib-title { font-family: var(--serif); font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+/* One filled button per view: Present becomes a plain circle; the page's own primary stays filled */
+.present { width: 48px; height: 48px; background: var(--glass-bg); color: var(--text); box-shadow: inset 0 1px 0 var(--glass-edge), 0 0 0 .5px color-mix(in srgb, var(--text) 10%, transparent); }
+/* Tags: radius-sm, caption type, ink on fill, always labelled */
+.tag-ngss { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 16px; font-weight: 500; color: #161616; white-space: nowrap; }
+.tag-ngss.sep { background: #4EABD1; } .tag-ngss.dci { background: #E5841B; } .tag-ngss.ccc { background: #00A693; } .tag-ngss.std { background: var(--hover); color: var(--text); }
+/* Sidebar logo */
+.brand-lockup { display: flex; align-items: center; gap: 10px; padding: 16px 20px 4px; color: #F4F1E8; font-weight: 600; font-size: 17px; letter-spacing: -0.025em; }
+.brand-lockup img { width: 26px; height: 26px; }
