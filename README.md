@@ -23,6 +23,13 @@ Close to launch. One rule throughout: only what you're using is on screen.
 - A unit opens to its lessons, with a Lessons / Plan switch for the UbD stages.
 - The notebook's Pencil tray folds to the tool in hand; the arrow opens the rest.
 
+**Tidier phone** (5.0.5)
+- One glass menu on iPhone, the same one as on iPad: search, Claude, standards and settings sit in its top row; account, pages, Today widgets and sharing fold underneath.
+- Arrange Today from the menu's Show on Today section.
+- Switches (Lessons and Plan, Appearance, lesson arc and others) use the Liquid Glass look.
+- Today cards on iPhone fit their content; the To do + no longer touches the first sticky note; long unit titles get their own row.
+- The source lines under Plan with prompts are gone.
+
 **Less text** (5.0.4)
 - Every place you type looks the same: a soft shaded tab with a typewriter line that turns your accent color while you type.
 - Placeholders are a short name and "…"; no example text.

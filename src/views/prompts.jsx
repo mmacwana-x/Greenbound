@@ -31,7 +31,6 @@ export function PlanPrompts({ s, unit, onClose }) {
       <form class="prompts" onSubmit={(e) => { e.preventDefault(); last ? done() : setI(i + 1); }}>
         <div class="prompt-dots" aria-label={`Step ${i + 1} of ${STEPS.length}`}>{STEPS.map((_, k) => <span key={k} class={k <= i ? 'on' : ''} />)}</div>
         <label class="prompt-q" for={'pq-' + key}>{title}</label>
-        <p class="note prompt-src">{why}</p>
         {key !== 'lessons'
           ? <textarea id={'pq-' + key} class="field prompt-a" rows={3} placeholder={ph} value={a[key]} onInput={(e) => setA({ ...a, [key]: e.currentTarget.value })}
               ref={(el) => el && el.dataset.k !== key && (el.dataset.k = key, el.focus())} />

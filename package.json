@@ -1,6 +1,6 @@
 {
   "name": "greenbound",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Lesson planning for iPad: notes, maps, UbD plans, lessons, pacing and slides.",
   "scripts": {
     "dev": "vite",

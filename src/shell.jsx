@@ -152,46 +152,10 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
   const [, tick] = useState(0);
   useEffect(() => { const h = setInterval(() => tick((x) => x + 1), 1500); return () => clearInterval(h); }, []);
   const sync = useSync();
-  const syncLabel = !sync.account ? 'Account: sign in to sync' : sync.phase === 'idle' ? 'Synced with ' + providerName(sync.account.provider) : sync.phase === 'syncing' ? 'Syncing' : sync.phase === 'error' ? 'Not synced. Tap for details' : 'Sync needs you. Tap to continue';
-  const apps = [
-    ['account', syncLabel, !sync.account ? 'account' : sync.phase === 'error' || sync.phase === 'signed-out' || sync.phase === 'needs-pass' ? 'cloudOff' : 'sync'],
-    ['sync', saveStatus.error ? 'Couldn’t save. Tap for details' : 'Saved on this device. Tap for history', saveStatus.error ? 'cloudOff' : 'cloudOk'],
-    ['mail', 'Mail', 'mail'], ['gcal', 'Calendar', 'calCheck'], ['classroom', 'Google Classroom', 'classroom']
-  ];
   const railLabel = view === 'notes' ? 'Notebooks' : 'Unit outline';
   const inspOk = view !== 'home' && (view === 'notes' ? st.claudeOn : !!unit);
-  const [menu, setMenu] = useState(null);
   const openApp = (id) => id === 'account' ? setModal({ kind: 'settings', tab: 'account' }) : id === 'sync' ? setModal({ kind: 'history' }) : setPop(pop === id ? null : id);
-  const appItems = apps.map(([id, label, d]) => [id === 'sync' ? (saveStatus.error ? 'Couldn’t save' : 'Saved. Version history') : id === 'account' ? (sync.account ? syncLabel : 'Account and sync') : label, d, () => openApp(id)]);
   const toggleClaude = () => ui(claudeOpen ? { insp: false } : { insp: true, ins: 'claude', ...(view === 'home' ? { view: 'notes' } : {}) });
-  if (size === 'compact') {
-    const name = VIEWS.find((v) => v[0] === view)?.[1];
-    const more = [
-      ...appItems, null,
-      ['Share and export', 'share', () => setModal({ kind: 'share' })],
-      ['Present', 'play', () => setPresent({ kind: 'board' }), { disabled: !unit }],
-      ['Details panel', 'inspector', () => ui({ insp: !s.ui.insp }), { disabled: view === 'home' || (!unit && view !== 'notes') }],
-      null,
-      ['Standards library', 'book', () => setModal({ kind: 'standards' })]
-    ];
-    return (
-      <header class="header compact">
-        <span class="hd-side">
-          {view !== 'home' && <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>}
-          <button class="ib" aria-label="Settings" onClick={() => setModal({ kind: 'settings' })}><Icon d="settings" /></button>
-        </span>
-        <span class="hd-title">{name}</span>
-        <span class="hd-side end">
-        <button class="ib" aria-label="Search everything" onClick={() => setModal({ kind: 'search' })}><Icon d="search" /></button>
-        {st.claudeOn && <button class="ib" aria-label="Ask Claude" aria-pressed={String(claudeOpen)} onClick={toggleClaude}><Icon d="sparkle" /></button>}
-        <div style={{ position: 'relative' }}>
-          <button class="ib" aria-label="More" aria-haspopup="menu" aria-expanded={String(menu === 'more')} onClick={() => setMenu(menu === 'more' ? null : 'more')}><Icon d="more" /></button>
-          {menu === 'more' && <Menu label="More" onClose={() => setMenu(null)} style={{ top: 48, right: 0 }} items={more} />}
-        </div>
-        </span>
-      </header>
-    );
-  }
   const page = view === 'book' || view === 'wb' ? 'library' : view;
   const bad = saveStatus.error || sync.phase === 'error' || sync.phase === 'signed-out';
   const syncShort = !sync.account ? 'Off' : sync.phase === 'idle' ? 'On' : sync.phase === 'syncing' ? '…' : sync.phase === 'error' || sync.phase === 'signed-out' ? 'Paused' : 'Set up';
@@ -206,7 +170,7 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
       const lay = (st.homeV === 5 && st.home) || DEFAULT_HOME;
       const on = lay.some(([i]) => i === id);
       return [w.name, w.icon, () => setS({ homeV: 5, home: on ? lay.filter(([i]) => i !== id) : [...lay, [id, w.sizes[0]]] }), { checked: on, keep: true }];
-    }) },
+    }).concat([['Arrange', 'apps', () => ui({ view: 'home', arrange: true })]]) },
     { id: 'send', name: 'Send and share', icon: 'share', items: [
       ['Mail', 'mail', () => openApp('mail')],
       ['Calendar', 'calCheck', () => openApp('gcal')],
@@ -220,6 +184,19 @@ function Header({ s, unit, setModal, setPop, setPresent, pop, size }) {
     ['Standards library', 'book', () => setModal({ kind: 'standards' })],
     ['Settings (⌘,)', 'settings', () => setModal({ kind: 'settings' })]
   ];
+  if (size === 'compact') {
+    sections[3].items.push(['Present', 'play', () => setPresent({ kind: 'board' }), { disabled: !unit }]);
+    if (inspOk) quick.splice(1, 0, ['Details panel', 'inspector', () => ui({ insp: !s.ui.insp })]);
+    return (
+      <header class="header compact">
+        <span class="hd-side">
+          {view !== 'home' && <button class="ib" aria-label={railLabel} aria-pressed={String(s.ui.rail)} onClick={() => ui({ rail: !s.ui.rail })}><Icon d="sidebar" /></button>}
+        </span>
+        <span class="hd-title">{VIEWS.find((v) => v[0] === view)?.[1]}</span>
+        <span class="hd-side end"><FnMenu label="Menu" sections={sections} quick={quick} badge={bad ? 'bad' : null} /></span>
+      </header>
+    );
+  }
   return (
     <header class="header" style={{ flexDirection: lefty ? 'row-reverse' : 'row' }}>
       <button class="ib glass-cap" aria-label={lefty ? 'Details panel' : railLabel} aria-pressed={String(lefty ? s.ui.insp : s.ui.rail)} disabled={view === 'home'} style={{ opacity: view === 'home' ? 0.35 : 1 }} onClick={leftToggle}><Icon d="sidebar" /></button>

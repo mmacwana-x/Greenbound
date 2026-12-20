@@ -1179,3 +1179,15 @@ textarea.field, .typed { border-radius: 12px; padding: 8px 12px; }
 .input:focus, .field:focus, .typed:focus { background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: inset 0 -2px 0 var(--tint); outline: none; }
 .input::placeholder, .field::placeholder { color: var(--muted); }
 .typed:empty::before { color: var(--muted); }
+
+/* 5.0.5: switches share the Liquid Glass look; phone Today fits its content */
+.seg { border-radius: 999px; padding: 4px; background: var(--glass-bg); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 1px var(--glass-edge), 0 1px 2px var(--glass-shade); }
+.seg > button { border-radius: 999px; transition: background .3s var(--spring), color .2s ease, transform .15s var(--ease); }
+.seg > button:active { transform: scale(.94); }
+.seg > button[aria-selected='true'], .seg > button[aria-checked='true'] { background: linear-gradient(180deg, color-mix(in srgb, #fff 20%, var(--lens)), var(--lens)); color: var(--text); box-shadow: inset 0 1px 1px rgba(255,255,255,.5), 0 2px 8px var(--glass-shade); }
+.w-todo-add { top: 4px; right: 6px; }
+.w-todo .stickies { margin-top: 12px; }
+.sz-compact .w-W, .sz-compact .w-T { grid-row: span 1; }
+.sz-compact .unit-head > div:first-child { flex-basis: 100% !important; }
+.sz-compact .unit-head .field { font-size: 28px !important; }
+.sz-compact .unit-count { align-items: flex-start; text-align: left; }

@@ -1,5 +1,5 @@
 // Home: the first thing you see. Capture a thought, see what's next, pick up where you left off.
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ui, update, getState } from '../store.js';
 import { Icon, toast, esc, useHold, openContext, Menu, Dialog, useSize } from '../ui.jsx';
 import { settings as setS } from '../store.js';
@@ -303,6 +303,7 @@ export function HomeView({ s, setModal, setPresent }) {
   const [sheet, setSheet] = useState(null);
   const [edit, setEdit] = useState(false);
   const [menu, setMenu] = useState(false);
+  useEffect(() => { if (s.ui.arrange) { setEdit(true); ui({ arrange: false }); } }, [s.ui.arrange]);
   const name = (s.settings.name || '').split(' ')[0];
   // Beta 5 starts everyone on the new Today; later edits are kept (homeV marks them).
   const saved = () => (getState().settings.homeV === 5 && getState().settings.home) || DEFAULT_HOME;
@@ -389,7 +390,7 @@ export function HomeView({ s, setModal, setPresent }) {
       <div class="wcol">
         <div class="wcol-bar">
           <h1 class="today-title">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
-          <div style={{ position: 'relative' }}>
+          {!edit && <div style={{ position: 'relative' }}>
             <button class="ib tinted" aria-label="New note or capture" title="New" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><span class="pen-mark" aria-hidden="true" style={{ WebkitMaskImage: PEN, maskImage: PEN }} /></button>
             {menu && <Menu label="New" onClose={() => setMenu(false)} style={{ top: 52, left: 0 }} items={[
               ['Note', 'compose', () => makeNote()],
@@ -398,12 +399,12 @@ export function HomeView({ s, setModal, setPresent }) {
               ['Recording', 'waveform', () => setSheet('record')],
               ['Dictation', 'mic', () => setSheet('dictate')]
             ]} />}
-          </div>
+          </div>}
           <span style={{ flex: 1 }} />
-          {edit ? <>
+          {edit && <>
             {missing.length > 0 && <button class="ib tinted-soft" aria-label="Add widget" title="Add widget" onClick={() => setSheet('add')}><Icon d="plus" size={20} /></button>}
             <button class="ib tinted" aria-label="Done editing" title="Done" onClick={() => setEdit(false)}><Icon d="check" size={20} /></button>
-          </> : <button class="ib" aria-label="Edit widgets" title="Edit widgets" onClick={() => setEdit(true)}><Icon d="apps" size={20} /></button>}
+          </>}
         </div>
         <div ref={grid} class={'wgrid' + (edit ? ' editing' : '')} onClick={(e) => { if (edit && e.target === e.currentTarget) setEdit(false); }}>
           {layout.map(([id, size]) => <Widget key={id} id={id} size={WIDGETS[id].sizes.includes(size) ? size : WIDGETS[id].sizes[0]} props={props} edit={edit} setEdit={setEdit} layout={layout} setLayout={setLayout} onDragStart={onDragStart} onRemove={onRemove} />)}
