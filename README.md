@@ -23,6 +23,16 @@ Close to launch. One rule throughout: only what you're using is on screen.
 - A unit opens to its lessons, with a Lessons / Plan switch for the UbD stages.
 - The notebook's Pencil tray folds to the tool in hand; the arrow opens the rest.
 
+**Polish and security** (5.0.2)
+- Unit covers have a dark version: light ink on charcoal, same colours.
+- The New button on Today is the Greenbound pen.
+- Slides shows each deck once; a corner button links or unlinks Google Slides.
+- Security, from a vibe-check audit:
+  - Notes from a backup, a transfer or sync are cleaned before they show, so hidden scripts in them can't run.
+  - The app sets its own Content Security Policy: scripts only from this site and jsDelivr, frames only from Google Slides.
+  - Text recognition's script is pinned by hash.
+  - The Claude worker refuses every request until ALLOWED_ORIGIN is set.
+
 **Google Slides** (5.0.1)
 - In Slides, Use Google Slides links a lesson to a Google Slides deck. Teach and Present then play it in Google's own player, keeping transitions, animations, video and links.
 - Open in Google Slides switches to Google's full presenting mode, with speaker notes, presenter view and audience Q&A.

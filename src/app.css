@@ -1066,7 +1066,10 @@ body { font-size: 15px; letter-spacing: 0; }
 .wcol-bar { gap: 12px; margin-bottom: 8px; }
 .wcol-bar > div { order: 2; } .wcol-bar > span { order: 1; } .wcol-bar > .ib { order: 3; }
 .today-title { margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.02em; }
-.cover-art { display: block; background: #FFFDF9; border-radius: 12px; overflow: hidden; }
+.cover-art { display: block; background: #FFFDF9; color: #2A2A2A; --cvp: #FFFFFF; border-radius: 12px; overflow: hidden; }
+.cover-art .cvp { fill: var(--cvp); }
+/* Dark covers: light ink, charcoal paper, a dark ground; the colours stay */
+.app:not(.light) .cover-art { background: #1E1E1E; color: #E9E5DC; --cvp: #2C2C2C; }
 .cover-art svg { display: block; width: 100%; height: 100%; }
 /* Next lesson: one large card, the screen's one filled button */
 .widget[data-w=next] { background: color-mix(in srgb, var(--tint) 14%, var(--panel)); border-color: transparent; padding: 24px 28px; }
@@ -1076,7 +1079,8 @@ body { font-size: 15px; letter-spacing: 0; }
 .w-next-title:focus-visible { outline: 2px solid var(--tint); outline-offset: 4px; border-radius: 6px; }
 .w-next-acts { margin-top: auto; display: flex; gap: 8px; }
 .w-next-acts .btn { height: 48px; padding: 0 20px; border-radius: 12px; font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
-.w-next-art { width: 44%; flex: none; background: transparent; }
+.w-next-art { width: 44%; flex: none; }
+.app .cover-art.w-next-art { background: transparent; }
 .sz-compact .w-next-art { display: none; }
 /* Units: cover on the left, words on the right */
 .w-units { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: 1; min-height: 0; }
@@ -1129,9 +1133,16 @@ body { font-size: 15px; letter-spacing: 0; }
 .lesson-row .btn { height: 44px; padding: 0 16px; border-radius: 12px; display: inline-flex; align-items: center; gap: 8px; }
 .unit-seg > button { height: 44px; min-width: 132px; font-size: 15px; }
 .sticky-check { background: none; border: none; padding: 0; }
-.app:not(.light) .w-next-art { background: #FFFDF9; }
 .sz-compact .w-T { grid-column: span 2; grid-row: span 2; }
 .sz-compact .today-title { font-size: 28px; line-height: 34px; }
 .gs-tile { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #FFFFFF; color: #1F1F1F; font-size: 15px; font-weight: 600; }
 .gs-tile svg { color: #E2A500; }
 a.btn { text-decoration: none; }
+.slide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.slide-card { position: relative; }
+.slide-thumb { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; padding: 0; background: var(--bg); }
+.slide-play { position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.slide-link { position: absolute; right: 10px; top: 10px; }
+.gs-tile span { padding: 0 24px; text-align: center; }
+/* The + for new things is the Greenbound pen, drawn in the button's own colour */
+.pen-mark { width: 28px; height: 28px; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }

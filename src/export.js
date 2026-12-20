@@ -1,4 +1,5 @@
 // Open export: every note as Markdown and HTML, attachments included, in one zip. No lock-in.
+import { inert, safeHtml } from './safe.js';
 import { zipSync, strToU8 } from 'fflate';
 import { dbGet } from './store.js';
 import { plain } from './model.js';
@@ -6,7 +7,7 @@ import { plain } from './model.js';
 const safeName = (s) => (s || 'Untitled').replace(/[\\/:*?"<>|#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled';
 
 export function htmlToMd(html, attName = (id) => id) {
-  const box = document.createElement('div'); box.innerHTML = html || '';
+  const box = inert(html);
   const inline = (n) => [...n.childNodes].map((c) => {
     if (c.nodeType === 3) return c.textContent;
     if (c.nodeType !== 1) return '';
@@ -67,7 +68,7 @@ export async function exportAll(s) {
     if (note.locked) { files[`Markdown/${book}/${fn}.md`] = strToU8(`# ${note.title}\n\nThis note is locked. Unlock it in Greenbound to export its text.\n`); continue; }
     const md = `# ${note.title || 'Untitled'}\n\n` + htmlToMd(note.html, (id) => names.get(id) || id).replace(/\(attachments\//g, '(../../attachments/');
     files[`Markdown/${book}/${fn}.md`] = strToU8(md);
-    const html = (note.html || '').replace(/<img([^>]*)>/g, '<img$1>').replace(/data-att="([^"]+)"([^>]*)><button[^>]*>[\s\S]*?<\/button><img/g, (m, id, rest) => `data-att="${id}"${rest}><img src="../../attachments/${encodeURI(names.get(id) || id)}"`);
+    const html = safeHtml(note.html).replace(/<img([^>]*)>/g, '<img$1>').replace(/data-att="([^"]+)"([^>]*)><button[^>]*>[\s\S]*?<\/button><img/g, (m, id, rest) => `data-att="${id}"${rest}><img src="../../attachments/${encodeURI(names.get(id) || id)}"`);
     files[`HTML/${book}/${fn}.html`] = strToU8(page(note.title || 'Untitled', html));
   }
   files['Greenbound backup.greenbound'] = strToU8(JSON.stringify({ greenbound: 2, exported: new Date().toISOString(), units: s.units, notes: s.notes, notebooks: s.notebooks, templates: s.templates, settings: { ...s.settings, claudeUrl: '', lock: null } }));

@@ -1,4 +1,5 @@
 // Shared pieces: icons, switches, dialogs, menus, the rich-text editor, toast.
+import { safeHtml } from './safe.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { IC } from './icons.js';
 import { hydrate, openFile } from './files.js';
@@ -182,7 +183,7 @@ export function Editable({ html, onChange, ph, style, class: cls = '', label, si
   const focused = useRef(false);
   const timer = useRef();
   useEffect(() => {
-    if (ref.current && !focused.current && ref.current.innerHTML !== (html || '')) { ref.current.innerHTML = html || ''; hydrate(ref.current); }
+    if (ref.current && !focused.current && ref.current.innerHTML !== (html || '')) { ref.current.innerHTML = safeHtml(html); hydrate(ref.current); }
   }, [html]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const commitR = useRef(); useEffect(() => onHide(() => commitR.current?.()), []);

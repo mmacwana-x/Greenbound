@@ -50,6 +50,8 @@ function loadTesseract() {
   return (tess ||= new Promise((res, rej) => {
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    // Pinned by hash (from the npm package jsDelivr serves): a changed file is refused.
+    s.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F'; s.crossOrigin = 'anonymous';
     s.onload = () => res(window.Tesseract); s.onerror = () => { tess = null; rej(new Error('offline')); };
     document.head.appendChild(s);
   }));

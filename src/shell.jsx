@@ -1,3 +1,4 @@
+import { inert } from './safe.js';
 import { StdPicker } from './stdpicker.jsx';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, ui, update, updUnit, curUnit, undo, redo, saveStatus, settings as setS } from './store.js';
@@ -525,7 +526,7 @@ function Popover({ s, unit, pop, setPop, setModal }) {
   );
 }
 
-const textOf = (h) => { const d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('p,li').forEach((b) => b.append('\n')); return d.textContent.trim(); };
+const textOf = (h) => { const d = inert(h); d.querySelectorAll('p,li').forEach((b) => b.append('\n')); return d.textContent.trim(); };
 export function unitText(unit) {
   const P = unit.plan, T = (h) => textOf(h || '');
   return [`Unit ${unit.num}: ${unit.title} (${unit.course})`, '', 'Desired results', `Goal: ${T(P.goal)}`, `Transfer goal: ${T(P.transfer)}`, `Understanding: ${T(P.understanding)}`, `Driving question: ${T(P.question)}`, `Knowledge: ${T(P.knowledge)}`, `Skills: ${T(P.skills)}`, '', 'Evidence', `Grading criteria: ${T(P.criteria)}`, `Performance task: ${T(P.task)}`, `Other evidence: ${T(P.other)}`, '', 'Learning plan', ...lessonItems(unit).map((i) => `${i.code}, ${i.title} (${datesFor(unit, i.code).map(short).join(' + ') || 'not scheduled'})`)].join('\n');

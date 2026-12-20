@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ui, updUnit } from '../store.js';
+import { updUnit } from '../store.js';
 import { Icon, Dialog, toast } from '../ui.jsx';
 import { lessonItems, text } from '../util.js';
 
@@ -65,24 +65,18 @@ export function SlidesView({ s, unit, setPresent }) {
   return (
     <div class="scroll">
       <div class="page" style={{ maxWidth: 900, gap: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <h1 class="h1">Slides</h1>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 20 }}>
+        <h1 class="sr">Slides</h1>
+        <div class="slide-grid">
           {items.map((it) => {
             const deck = slidesFor(unit, it.code), g = unit.lessons[it.code]?.gslides;
             return (
-              <div key={it.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <button onClick={() => setPresent({ kind: 'slides', code: it.code, i: 0 })} aria-label={g ? `Present ${it.title}, Google Slides` : `Present ${it.title}, ${deck.length} slides`} style={{ position: 'relative', aspectRatio: '16 / 9', border: '1px solid var(--rule)', borderRadius: 16, overflow: 'hidden', padding: 0, background: 'var(--bg)' }}>
-                  {g ? <span class="gs-tile"><Icon d="slides" size={28} /><span>Google Slides</span></span> : deck[0] && <Slide sl={deck[0]} scale={0.38} />}
-                  <span class="glass" style={{ position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon d="play" size={16} fill /></span>
+              <div key={it.id} class="slide-card">
+                <button class="slide-thumb" onClick={() => setPresent({ kind: 'slides', code: it.code, i: 0 })} aria-label={`Present ${it.title}${g ? ', Google Slides' : ''}`}>
+                  {g ? <span class="gs-tile"><Icon d="slides" size={28} /><span>{it.title}</span></span> : deck[0] && <Slide sl={deck[0]} scale={0.38} />}
+                  <span class="glass slide-play"><Icon d="play" size={16} fill /></span>
                 </button>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span class="mono muted" style={{ fontSize: 12 }}>{it.code}</span>
-                  <button style={{ border: 'none', background: 'transparent', padding: 0, fontWeight: 600, textAlign: 'left', flex: 1 }} onClick={() => ui({ view: 'lesson', sel: it.code })}>{it.title}</button>
-                  {g ? <button class="linkish" onClick={() => updUnit((u) => { delete u.lessons[it.code].gslides; }, { undoable: true })}>Unlink</button>
-                    : <button class="linkish" onClick={() => setLinking(it.code)}>Use Google Slides</button>}
-                </div>
+                <button class="ib glass slide-link" aria-label={g ? `Stop using Google Slides for ${it.title}` : `Use Google Slides for ${it.title}`} title={g ? 'Unlink Google Slides' : 'Use Google Slides'}
+                  onClick={() => g ? updUnit((u) => { delete u.lessons[it.code].gslides; }, { undoable: true }) : setLinking(it.code)}><Icon d={g ? 'x' : 'link'} size={18} /></button>
               </div>
             );
           })}

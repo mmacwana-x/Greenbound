@@ -1,4 +1,5 @@
 // Pacing, calendar files and email: plain functions shared by the views.
+import { inert } from './safe.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -35,7 +36,7 @@ export function datesFor(unit, code) {
   return schedule(unit).days.filter((d) => d.slot && d.slot.code === code).map((d) => d.date);
 }
 
-const stripHtml = (h) => { const el = document.createElement('div'); el.innerHTML = h || ''; el.querySelectorAll('li').forEach((li) => li.prepend('• ')); el.querySelectorAll('p,li,div').forEach((b) => b.append('\n')); return el.textContent.replace(/\n{3,}/g, '\n\n').trim(); };
+const stripHtml = (h) => { const el = inert(h); el.querySelectorAll('li').forEach((li) => li.prepend('• ')); el.querySelectorAll('p,li,div').forEach((b) => b.append('\n')); return el.textContent.replace(/\n{3,}/g, '\n\n').trim(); };
 export const text = stripHtml;
 
 export function lessonText(unit, code) {

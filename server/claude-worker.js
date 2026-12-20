@@ -7,6 +7,8 @@
 //   3. npx wrangler secret put ANTHROPIC_API_KEY
 //   4. In wrangler.toml add:  [vars]  ALLOWED_ORIGIN = "https://YOUR-NAME.github.io"
 //   5. npx wrangler deploy, then paste the worker URL into Greenbound › Settings › Claude.
+//   6. Recommended: set a monthly spend limit in the Anthropic Console, and a rate-limiting rule
+//      for this worker in Cloudflare (Security › WAF). The Origin check stops other websites, not scripts.
 
 const MODEL = 'claude-sonnet-5-5';
 
@@ -21,11 +23,13 @@ export default {
       'Vary': 'Origin'
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
+    // Fail closed: with no ALLOWED_ORIGIN set, nobody can use your key.
+    if (!allowed) return new Response('Set ALLOWED_ORIGIN', { status: 503 });
     // Calendar links (Canvas, Google, Outlook feeds) can't be read by the app directly; this reads one and passes it on.
     // Only calendar files, only for your Greenbound, nothing stored.
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && path.endsWith('/ics')) {
-      if (allowed && origin !== allowed) return new Response('Origin not allowed', { status: 403, headers: cors });
+      if (origin !== allowed) return new Response('Origin not allowed', { status: 403, headers: cors });
       const target = new URL(request.url).searchParams.get('url') || '';
       if (!/^https:\/\//i.test(target)) return new Response('Bad link', { status: 400, headers: cors });
       const r = await fetch(target, { headers: { Accept: 'text/calendar' }, cf: { cacheTtl: 300 } });
@@ -34,7 +38,7 @@ export default {
       return new Response(body, { headers: { ...cors, 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
     if (request.method !== 'POST') return new Response('Use POST', { status: 405, headers: cors });
-    if (allowed && origin !== allowed) return new Response('Origin not allowed', { status: 403, headers: cors });
+    if (origin !== allowed) return new Response('Origin not allowed', { status: 403, headers: cors });
 
     let body;
     try { body = await request.json(); } catch { return new Response('Bad JSON', { status: 400, headers: cors }); }

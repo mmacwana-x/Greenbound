@@ -188,6 +188,8 @@ function WProgress({ s, setModal, edit }) {
   );
 }
 
+// The pen mark as a mask; a page-relative address, so it works from any folder.
+const PEN = 'url(./brand/greenbound-mark.svg)';
 const PAPER = ['#F6E27F', '#F8C79B', '#C9E4C5', '#C8D8F2'];
 // Adds a line to the "To do" note's checklist, making the note if it isn't there.
 function addTask(text) {
@@ -388,7 +390,7 @@ export function HomeView({ s, setModal, setPresent }) {
         <div class="wcol-bar">
           <h1 class="today-title">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
           <div style={{ position: 'relative' }}>
-            <button class="ib tinted" aria-label="New note or capture" title="New" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><Icon d="plus" size={20} /></button>
+            <button class="ib tinted" aria-label="New note or capture" title="New" aria-haspopup="menu" aria-expanded={String(menu)} onClick={() => setMenu(!menu)}><span class="pen-mark" aria-hidden="true" style={{ WebkitMaskImage: PEN, maskImage: PEN }} /></button>
             {menu && <Menu label="New" onClose={() => setMenu(false)} style={{ top: 52, left: 0 }} items={[
               ['Note', 'compose', () => makeNote()],
               ['Photo or scan', 'camera', async () => { const f = await pickFile('image/*', 'environment'); if (f) capture(await attach(f, 'Scan'), 'Photo'); }],
