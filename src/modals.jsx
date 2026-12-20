@@ -129,7 +129,7 @@ function Settings({ s, modal, close, setModal }) {
               <Row name="Calendars" note={s.calendars.length ? `${s.calendars.length} imported` : 'Import .ics files from Google, Outlook or Apple.'}><button class="btn ghost sm" onClick={() => setModal({ kind: 'calendars' })}>{s.calendars.length ? 'Manage' : 'Import'}</button></Row>
               <Row name="Mail" note="Lessons and notes open as a new email."><Status ok>Ready</Status></Row>
               <Row name="Files and iCloud Drive" note="Save exports and backups from Share."><Status ok>Ready</Status></Row>
-              <Row name="OneDrive and Google Drive" note="Encrypted sync to your own cloud."><button class="btn ghost sm" onClick={() => setTab('account')}>Account</button></Row>
+              <Row name="Google Drive" note="Encrypted sync to your own Google Drive."><button class="btn ghost sm" onClick={() => setTab('account')}>Account</button></Row>
               <Row name="Canvas" note="Export a unit as a Canvas module from Share. Add your Canvas calendar feed in Calendars."><button class="btn ghost sm" onClick={() => setModal({ kind: 'calendars' })}>Feed</button></Row>
               <Row name="Google Classroom" note="Post slides and handouts to a class."><Status>Later</Status></Row>
             </div>}

@@ -907,9 +907,6 @@ button.w-row:not(:disabled):active { background: var(--hover); }
 .acct-btn:active { transform: scale(.98); }
 .acct-btn:disabled { opacity: .5; }
 .acct-logo { width: 20px; height: 20px; flex: none; }
-.acct-logo.ms { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-.acct-logo.ms i:nth-child(1) { background: #F25022; } .acct-logo.ms i:nth-child(2) { background: #7FBA00; }
-.acct-logo.ms i:nth-child(3) { background: #00A4EF; } .acct-logo.ms i:nth-child(4) { background: #FFB900; }
 .acct-logo.g { border-radius: 50%; background: #FFFFFF; color: #4285F4; font: 700 14px/20px Arial, sans-serif; text-align: center; }
 .acct-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--card); margin-bottom: 8px; }
 .acct-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--tintFill, var(--tint)); color: var(--onTint, #fff); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }

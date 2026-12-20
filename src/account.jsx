@@ -1,4 +1,4 @@
-// Settings › Account: sign in with your own OneDrive or Google Drive, set a sync passphrase, see sync status.
+// Settings › Account: sign in with your Google account, set a sync passphrase, see sync status.
 import { useEffect, useState } from 'preact/hooks';
 import { Icon, toast } from './ui.jsx';
 import { syncState, onSync, signIn, signOut, setPassphrase, syncNow, providerName, appIdFor, setAppId, mockAvailable } from './sync.js';
@@ -24,11 +24,10 @@ export function AccountSettings({ Row }) {
         <span class="acct-mark"><Icon d="cloud" size={26} /></span>
         <div>
           <h3 class="serif">Your work, on all your devices</h3>
-          <p class="note">Sign in with your own cloud. Greenbound keeps everything on this device and saves an encrypted copy to a hidden Greenbound folder there. Nobody else, including Microsoft, Google or Greenbound, can read it.</p>
+          <p class="note">Sign in with your Google account. Greenbound keeps everything on this device and saves an encrypted copy to a hidden Greenbound folder in your Google Drive. Nobody else, including Google or Greenbound, can read it.</p>
         </div>
       </div>
       <div class="acct-providers">
-        <button class="acct-btn" disabled={busy} onClick={() => go('onedrive')}><span class="acct-logo ms" aria-hidden="true"><i /><i /><i /><i /></span>Continue with OneDrive</button>
         <button class="acct-btn" disabled={busy} onClick={() => go('gdrive')}><span class="acct-logo g" aria-hidden="true">G</span>Continue with Google Drive</button>
         {mockAvailable() && <button class="acct-btn" onClick={() => go('mock')}><Icon d="sync" size={18} />Test folder</button>}
       </div>
@@ -95,17 +94,14 @@ function Passphrase({ st }) {
 }
 
 function SetupIds({ open, setOpen, Row }) {
-  const [ms, setMs] = useState(appIdFor('onedrive')), [g, setG] = useState(appIdFor('gdrive'));
+  const [g, setG] = useState(appIdFor('gdrive'));
   return (
     <details class="acct-setup" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Set up sign-in</summary>
-      <p class="note">One-time setup by whoever hosts Greenbound. Each provider gives you a free, public app ID. Redirect address: <code>{location.origin + location.pathname}</code></p>
+      <p class="note">One-time setup by whoever hosts Greenbound. Google gives you a free, public client ID. Redirect address: <code>{location.origin + location.pathname}</code></p>
       <ol class="acct-steps">
-        <li><b>OneDrive.</b> At portal.azure.com, open App registrations, then New registration. Choose personal and work or school accounts. Add a Single-page application platform with the redirect address above. Under API permissions, add Microsoft Graph Files.ReadWrite.AppFolder and User.Read.</li>
-        <li><b>Google Drive.</b> At console.cloud.google.com, enable the Google Drive API and set up the consent screen. Create an OAuth client ID for a web application. Add <code>{location.origin}</code> as a JavaScript origin and the redirect address above as a redirect URI. Add the drive.appdata scope.</li>
+        <li> At console.cloud.google.com, enable the Google Drive API and set up the consent screen. Create an OAuth client ID for a web application. Add <code>{location.origin}</code> as a JavaScript origin and the redirect address above as a redirect URI. Add the drive.appdata scope.</li>
       </ol>
-      <label class="label" for="id-ms">OneDrive app ID</label>
-      <input id="id-ms" class="input" placeholder="Application (client) ID" value={ms} onInput={(e) => setMs(e.currentTarget.value)} onBlur={() => setAppId('onedrive', ms)} />
       <label class="label" for="id-g">Google client ID</label>
       <input id="id-g" class="input" placeholder="…apps.googleusercontent.com" value={g} onInput={(e) => setG(e.currentTarget.value)} onBlur={() => setAppId('gdrive', g)} />
     </details>

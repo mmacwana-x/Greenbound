@@ -1,6 +1,6 @@
-// Sync: your work stays on this device and is copied, encrypted, to a hidden app folder in YOUR OneDrive or Google Drive.
+// Sync: your work stays on this device and is copied, encrypted, to a hidden app folder in YOUR Google Drive.
 // Greenbound has no server and no accounts database. The cloud copy is locked with a sync passphrase that never leaves
-// your devices, so Microsoft or Google store only unreadable data. Each device merges changes three ways
+// your devices, so Google stores only unreadable data. Each device merges changes three ways
 // (what it had last time, what it has now, what the cloud has), so edits made on two devices both survive.
 import { gzipSync, gunzipSync, strToU8, strFromU8 } from 'fflate';
 import { DATA, dbGet, dbPut, dbDel, idb, getState, applySynced, subscribe, flushSave } from './store.js';
@@ -39,12 +39,6 @@ async function unseal(buf, k = key) {
 }
 
 /* ---------------- sign-in providers ---------------- */
-const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function pkce() {
-  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', strToU8(verifier))));
-  return { verifier, challenge };
-}
 class AuthError extends Error {}
 async function call(acct, url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + acct.token, ...(opts.headers || {}) } });
@@ -52,48 +46,7 @@ async function call(acct, url, opts = {}) {
   return r;
 }
 
-const MS = 'https://login.microsoftonline.com/common/oauth2/v2.0';
-const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/special/approot:/';
 const PROVIDERS = {
-  onedrive: {
-    name: 'OneDrive',
-    async start(clientId) {
-      const { verifier, challenge } = await pkce(), st = uid();
-      localStorage.setItem('gb-auth', JSON.stringify({ provider: 'onedrive', clientId, verifier, st }));
-      location.assign(`${MS}/authorize?` + new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: here(), scope: 'Files.ReadWrite.AppFolder User.Read offline_access', code_challenge: challenge, code_challenge_method: 'S256', state: st, prompt: 'select_account' }));
-    },
-    async finish(pending, params) {
-      const r = await fetch(`${MS}/token`, { method: 'POST', body: new URLSearchParams({ client_id: pending.clientId, grant_type: 'authorization_code', code: params.get('code'), redirect_uri: here(), code_verifier: pending.verifier }) });
-      const t = await r.json(); if (!t.access_token) throw new Error(t.error_description || 'Sign-in didn’t finish');
-      const acct = { provider: 'onedrive', clientId: pending.clientId, token: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000 };
-      const me = await (await call(acct, 'https://graph.microsoft.com/v1.0/me')).json();
-      return { ...acct, name: me.displayName || '', email: me.mail || me.userPrincipalName || '' };
-    },
-    async refresh(acct) {
-      if (!acct.refresh) return false;
-      const r = await fetch(`${MS}/token`, { method: 'POST', body: new URLSearchParams({ client_id: acct.clientId, grant_type: 'refresh_token', refresh_token: acct.refresh, scope: 'Files.ReadWrite.AppFolder User.Read offline_access' }) });
-      const t = await r.json(); if (!t.access_token) return false;
-      Object.assign(acct, { token: t.access_token, refresh: t.refresh_token || acct.refresh, expires: Date.now() + t.expires_in * 1000 });
-      return true;
-    },
-    async get(acct, path) {
-      const r = await call(acct, GRAPH + encodeURI(path) + ':/content');
-      if (r.status === 404) return null; if (!r.ok) throw new Error('OneDrive: ' + r.status);
-      return r.arrayBuffer();
-    },
-    async put(acct, path, bytes) {
-      const url = GRAPH + encodeURI(path);
-      if (bytes.length <= 4e6) { const r = await call(acct, url + ':/content', { method: 'PUT', body: bytes, headers: { 'Content-Type': 'application/octet-stream' } }); if (!r.ok) throw new Error('OneDrive: ' + r.status); return; }
-      // Big files (PDFs, recordings) go up in pieces.
-      const s = await (await call(acct, url + ':/createUploadSession', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"item":{"@microsoft.graph.conflictBehavior":"replace"}}' })).json();
-      const CH = 320 * 1024 * 12;
-      for (let i = 0; i < bytes.length; i += CH) {
-        const part = bytes.subarray(i, i + CH);
-        const r = await fetch(s.uploadUrl, { method: 'PUT', body: part, headers: { 'Content-Range': `bytes ${i}-${i + part.length - 1}/${bytes.length}` } });
-        if (!r.ok && r.status !== 202) throw new Error('OneDrive upload: ' + r.status);
-      }
-    }
-  },
   gdrive: {
     name: 'Google Drive',
     async start(clientId, hint) {
