@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CalendarsSheet as Calendars } from './calendars.jsx';
 import { copyAll, pasteAll } from './transfer.js';
+import { STEELS, NGSS, PRACTICES, CROSSCUTTING, FIELDS, searchStandards, stem } from './standards.js';
 import { ui, update, updUnit, settings as setS, getVersions, restoreVersion, replaceAll, undo, saveStatus, trash } from './store.js';
 import { Dialog, Icon, Switch, Field, toast, Slider } from './ui.jsx';
 import { exportAll } from './export.js';
@@ -280,47 +281,70 @@ function Share({ s, unit, close }) {
 }
 
 /* ---------- Standards library ---------- */
-const LIB = {
-  steels: [['3.1.9-12.A', 'Structure and Function: how DNA structure determines the structure of proteins'], ['3.1.9-12.B', 'Structure and Function: the hierarchical organization of systems in multicellular organisms'], ['3.1.9-12.F', 'Matter and Energy in Organisms and Ecosystems']],
-  ngss: [['HS-LS1-1', 'DNA structure determines the structure of proteins that carry out essential functions'], ['HS-LS1-2', 'Hierarchical organization of interacting systems in multicellular organisms'], ['HS-LS1-3', 'Feedback mechanisms maintain homeostasis'], ['HS-LS1-4', 'Mitosis and differentiation produce and maintain complex organisms'], ['HS-LS1-5', 'Photosynthesis transforms light energy into stored chemical energy'], ['HS-LS1-6', 'Carbon, hydrogen and oxygen from sugars form amino acids and other large carbon-based molecules'], ['HS-LS1-7', 'Cellular respiration breaks and forms bonds, transferring energy']],
-  sep: ['Asking questions and defining problems', 'Developing and using models', 'Planning and carrying out investigations', 'Analyzing and interpreting data', 'Using mathematics and computational thinking', 'Constructing explanations and designing solutions', 'Engaging in argument from evidence', 'Obtaining, evaluating and communicating information'],
-  ccc: ['Patterns', 'Cause and effect', 'Scale, proportion and quantity', 'Systems and system models', 'Energy and matter', 'Structure and function', 'Stability and change']
-};
+const LIBS = { steels: STEELS, ngss: NGSS, sep: PRACTICES.map((x) => [x, 'Science and engineering practice', x, '', '']), ccc: CROSSCUTTING.map((x) => [x, 'Crosscutting concept', x, '', '']) };
+// Bold the words that matched, so it's clear why a standard showed up.
+function Marked({ text, q }) {
+  const qs = q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1).map(stem);
+  if (!qs.length) return text;
+  return text.split(/(\s+)/).map((w, i) => { const st = stem(w.toLowerCase().replace(/[^a-z0-9]/g, '')); return st && qs.some((x) => st.startsWith(x) || (x.length > 3 && x.startsWith(st) && st.length > 3)) ? <b key={i}>{w}</b> : w; });
+}
 function Standards({ s, unit, modal, close }) {
-  const [tab, setTab] = useState(s.settings.fw.steels ? 'steels' : 'ngss');
+  const st = s.settings.stdFilter || {};
+  const [tab, setTab] = useState(st.tab || (s.settings.fw.steels ? 'steels' : 'ngss'));
   const [q, setQ] = useState('');
+  const [topic, setTopic] = useState(null);
+  const band = st.band || null, field = st.field || null;
+  const remember = (p) => setS({ stdFilter: { ...st, ...p } });
   const target = unit?.items.find((i) => i.id === (modal.target || s.ui.sel));
+  const fieldKey = { steels: 'std', ngss: 'std', sep: 'sep', ccc: 'ccc' }[tab];
   const apply = (k, v) => {
-    if (!target) { toast(unit ? 'Select a card on the board first, then add a standard.' : 'Start a unit to attach standards to its cards.'); return; }
+    if (!target) { toast('Select a card on the board first'); return; }
     updUnit((u) => { u.items.find((i) => i.id === target.id)[k] = v; }, { undoable: true });
     toast(`Added to “${target.title}”`, { label: 'Undo', run: undo });
   };
-  const list = tab === 'sep' || tab === 'ccc' ? LIB[tab].map((x) => [x, '']) : LIB[tab];
-  const shown = list.filter(([a, b]) => !q || (a + ' ' + b).toLowerCase().includes(q.toLowerCase()));
-  const field = { steels: 'std', ngss: 'std', sep: 'sep', ccc: 'ccc' }[tab];
-  const valueOf = (a, b) => tab === 'steels' ? `STEELS ${a}, ${b.split(':')[0]}` : tab === 'ngss' ? `${a}, ${b}` : a;
+  const graded = tab === 'steels' || tab === 'ngss';
+  const pool = LIBS[tab].filter((r) => !graded || ((!band || r[3] === band) && (!field || r[4] === field)));
+  const topics = graded ? [...pool.reduce((m, r) => m.set(r[1], (m.get(r[1]) || 0) + 1), new Map())] : [];
+  const shown = searchStandards(topic ? pool.filter((r) => r[1] === topic) : pool, q);
+  const valueOf = (r) => tab === 'steels' ? `STEELS ${r[0]}, ${r[1]}` : tab === 'ngss' ? `${r[0]}, ${r[2]}` : r[0];
+  const fields = FIELDS.filter(([k]) => tab === 'steels' || k !== 'environment');
+  const Chip = ({ on, onClick, children, label }) => <button class="chip" aria-pressed={String(!!on)} aria-label={label} onClick={onClick}>{children}</button>;
   return (
-    <Dialog title="Standards" onClose={close} width={640}>
-      <p class="muted" style={{ fontSize: 13 }}>{target ? <>Adding to <b style={{ color: 'var(--text)' }}>{target.title}</b></> : 'Browse, or select a card on the board to add to it.'}</p>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <div class="seg" role="tablist" aria-label="Library">
-          {[['steels', 'PA STEELS'], ['ngss', 'NGSS'], ['sep', 'Practices'], ['ccc', 'Crosscutting']].map(([k, n]) => <button key={k} role="tab" aria-selected={String(tab === k)} onClick={() => setTab(k)}>{n}</button>)}
-        </div>
-        <input class="input" style={{ flex: 1, minWidth: 160 }} type="search" placeholder="Filter" aria-label="Filter standards" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+    <Dialog title="Standards" onClose={close} width={680}>
+      {target && <p class="muted" style={{ fontSize: 14, margin: 0 }}>Adding to <b style={{ color: 'var(--text)' }}>{target.title}</b></p>}
+      <div class="seg" role="tablist" aria-label="Library" style={{ alignSelf: 'flex-start', maxWidth: '100%', overflowX: 'auto' }}>
+        {[['steels', 'PA STEELS'], ['ngss', 'NGSS'], ['sep', 'Practices'], ['ccc', 'Crosscutting']].map(([k, n]) => <button key={k} role="tab" aria-selected={String(tab === k)} style={{ whiteSpace: 'nowrap' }} onClick={() => { setTab(k); setTopic(null); remember({ tab: k }); }}>{n}</button>)}
       </div>
-      <div class="rows">
-        {shown.map(([a, b]) => {
-          const v = valueOf(a, b); const on = target && target[field] === v;
+      <div class="std-search">
+        <Icon d="search" size={18} />
+        <input type="search" placeholder="Search a topic, like cells or energy" aria-label="Search standards" value={q} onInput={(e) => setQ(e.currentTarget.value)} autocapitalize="off" autocorrect="off" spellcheck={false} />
+        {q && <button class="ib sm" aria-label="Clear search" onClick={() => setQ('')}><Icon d="x" size={16} /></button>}
+      </div>
+      {graded && <div class="chips" role="group" aria-label="Filters">
+        {['6–8', '9–12'].map((b) => <Chip key={b} on={band === b} label={'Grades ' + b} onClick={() => { remember({ band: band === b ? null : b }); setTopic(null); }}>Grades {b}</Chip>)}
+        <span class="chip-sep" />
+        {fields.map(([k, n]) => <Chip key={k} on={field === k} onClick={() => { remember({ field: field === k ? null : k }); setTopic(null); }}>{n}</Chip>)}
+      </div>}
+      {graded && !q && <div class="chips topics" role="group" aria-label="Topics">
+        {topics.map(([t, n]) => <Chip key={t} on={topic === t} label={`${t}, ${n} standards`} onClick={() => setTopic(topic === t ? null : t)}>{t}<span class="chip-n">{n}</span></Chip>)}
+      </div>}
+      <div class="std-count muted" aria-live="polite">{shown.length ? `${shown.length} ${shown.length === 1 ? 'standard' : 'standards'}` : 'No match. Try a broader word, or clear a filter.'}</div>
+      <div class="rows std-rows">
+        {shown.slice(0, 150).map((r) => {
+          const v = valueOf(r); const on = target && target[fieldKey] === v;
           return (
-            <div class="rowline" key={a}>
-              {b && <span class="mono" style={{ fontSize: 12, width: 90, flex: 'none' }}>{a}</span>}
-              <span class="grow" style={{ fontSize: 14, lineHeight: 1.4 }}>{b || a}</span>
-              <button class="ib sm" style={{ background: on ? 'transparent' : 'var(--text)', color: on ? 'var(--text)' : 'var(--bg)', border: on ? '1px solid var(--rule)' : 'none' }} aria-label={on ? 'Added' : 'Add ' + a} onClick={() => !on && apply(field, v)}><Icon d={on ? 'check' : 'plus'} size={14} /></button>
+            <div class="std-row" key={r[0]}>
+              <span class="std-text">
+                {graded && <span class="std-code">{r[0]}<span class="muted" style={{ marginLeft: 8 }}>{r[3]}</span></span>}
+                <span class="std-body"><Marked text={r[2]} q={q} /></span>
+                {graded && <span class="std-strand muted"><Marked text={r[1]} q={q} /></span>}
+              </span>
+              <button class="ib sm" style={{ background: on ? 'transparent' : 'var(--text)', color: on ? 'var(--text)' : 'var(--bg)', border: on ? '1px solid var(--rule)' : 'none' }} aria-label={on ? 'Added' : 'Add ' + r[0]} onClick={() => !on && apply(fieldKey, v)}><Icon d={on ? 'check' : 'plus'} size={16} /></button>
             </div>
           );
         })}
       </div>
-      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>STEELS standards from the Pennsylvania Department of Education; check exact wording on the STEELS hub.</p>
+      <p class="muted" style={{ fontSize: 13, lineHeight: 1.45, margin: 0 }}>Short summaries of each standard. Check exact wording on the PA STEELS hub or nextgenscience.org.</p>
     </Dialog>
   );
 }
